@@ -1,0 +1,107 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.141'
+}
+
+group = 'br.com.toin.piratemaps'
+version = '0.1.0-dev'
+base { archivesName = 'pirate_maps' }
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+sourceSets {
+    gameTest {
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        runtimeClasspath += sourceSets.main.runtimeClasspath
+    }
+}
+
+def testRoot = file(providers.gradleProperty('pirateTestRoot').orElse('F:/PirateMaps-Test').get())
+def multiplayerQa = providers.gradleProperty('pirateMultiplayerQa').orNull
+def shipQa = providers.gradleProperty('pirateShipQa').orNull
+def claimsQa = providers.gradleProperty('pirateClaimsQa').orNull
+def scaleQa = providers.gradleProperty('pirateScaleQa').orNull
+def longMountQa = providers.gradleProperty('pirateLongMountQa').orNull
+layout.buildDirectory = new File(testRoot, 'build')
+
+repositories { mavenCentral() }
+dependencies {
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.11.4'
+    if (project.hasProperty('pirateSableJar')) runtimeOnly files(project.property('pirateSableJar'))
+    if (project.hasProperty('pirateAeronauticsJars')) runtimeOnly files(project.property('pirateAeronauticsJars').toString().split(';'))
+    if (project.hasProperty('pirateCorpseJar')) runtimeOnly files(project.property('pirateCorpseJar'))
+    if (project.hasProperty('pirateClaimsJar')) runtimeOnly files(project.property('pirateClaimsJar'))
+    if (project.hasProperty('pirateWorldgenJars')) runtimeOnly files(project.property('pirateWorldgenJars').toString().split(';'))
+}
+
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+tasks.test {
+    useJUnitPlatform()
+    systemProperty 'java.io.tmpdir', new File(testRoot, 'tmp').absolutePath
+}
+
+neoForge {
+    version = project.neo_version
+    runs {
+        client {
+            client(); gameDirectory = new File(testRoot, 'client')
+            if (multiplayerQa != null) {
+                if (!(multiplayerQa in ['host', 'guest'])) throw new GradleException('pirateMultiplayerQa must be host or guest')
+                gameDirectory = new File(testRoot, "client-mp-${multiplayerQa}")
+                systemProperty 'pirate_maps.multiplayer_qa', multiplayerQa
+                def port = providers.gradleProperty('pirateMultiplayerPort').orElse('31961').get()
+                systemProperty 'pirate_maps.multiplayer_qa_port', port
+                programArgument '--username'
+                programArgument multiplayerQa == 'host' ? 'PirateOwnerQA' : 'PirateEditorQA'
+                if (multiplayerQa == 'guest') {
+                    programArgument '--quickPlayMultiplayer'
+                    programArgument "127.0.0.1:${port}"
+                }
+            } else if (shipQa != null) {
+                gameDirectory = new File(testRoot, 'client-ship')
+                systemProperty 'pirate_maps.ship_qa', 'true'
+                programArgument '--quickPlaySingleplayer'
+                programArgument shipQa
+            } else if (claimsQa != null) {
+                gameDirectory = new File(testRoot, 'client-claims')
+                systemProperty 'pirate_maps.claims_qa', 'true'
+                programArgument '--quickPlaySingleplayer'
+                programArgument claimsQa
+            } else if (scaleQa != null) {
+                gameDirectory = new File(testRoot, 'client-scale')
+                systemProperty 'pirate_maps.scale_qa', 'true'
+                programArgument '--quickPlaySingleplayer'
+                programArgument scaleQa
+            } else if (longMountQa != null) {
+                gameDirectory = new File(testRoot, 'client-long-mount')
+                systemProperty 'pirate_maps.long_mount_qa', 'true'
+                programArgument '--quickPlaySingleplayer'
+                programArgument longMountQa
+            } else if (project.hasProperty('pirateVisualQa')) {
+                systemProperty 'pirate_maps.visual_qa', 'true'
+                programArgument '--quickPlaySingleplayer'
+                programArgument project.property('pirateVisualQa').toString()
+            }
+        }
+        server { server(); gameDirectory = new File(testRoot, 'server'); programArgument '--nogui' }
+        gameTestServer {
+            type = 'gameTestServer'
+            gameDirectory = new File(testRoot, 'gametest')
+            def namespaces = ['pirate_maps']
+            if (project.hasProperty('pirateSableJar')) namespaces.add('pirate_maps_sable')
+            if (project.hasProperty('pirateCorpseJar')) namespaces.add('pirate_maps_corpse')
+            if (project.hasProperty('pirateWorldgenJars')) namespaces.add('pirate_maps_worldgen')
+            systemProperty 'neoforge.enabledGameTestNamespaces', namespaces.join(',')
+        }
+        configureEach { systemProperty 'java.io.tmpdir', new File(testRoot, 'tmp').absolutePath }
+    }
+    mods {
+        pirate_maps {
+            sourceSet sourceSets.main
+            if (project.hasProperty('pirateQa') || project.hasProperty('pirateVisualQa') || multiplayerQa != null
+                    || shipQa != null || claimsQa != null || scaleQa != null || longMountQa != null) {
+                sourceSet sourceSets.gameTest
+            }
+        }
+    }
+}

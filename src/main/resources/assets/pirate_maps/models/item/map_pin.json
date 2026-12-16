@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "pirate_maps:item/map_pin_base",
+    "layer1": "pirate_maps:item/map_pin_head"
+  }
+}

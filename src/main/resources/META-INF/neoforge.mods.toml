@@ -1,0 +1,41 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+license="All Rights Reserved"
+
+[[mods]]
+modId="pirate_maps"
+version="0.1.0-dev"
+displayName="Pirate Maps"
+description="Cartografia física para navegar, ilustrar e compartilhar o mundo."
+
+[[mixins]]
+config="pirate_maps.mixins.json"
+requiredMods=["sable"]
+
+[[dependencies.pirate_maps]]
+modId="neoforge"
+type="required"
+versionRange="[21.1.248,21.2)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.pirate_maps]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1]"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.pirate_maps]]
+modId="sable"
+type="optional"
+versionRange="[2.0.5,2.1)"
+ordering="AFTER"
+side="BOTH"
+
+[[dependencies.pirate_maps]]
+modId="corpse"
+type="optional"
+versionRange="[1.21.1-1.1.13,)"
+ordering="AFTER"
+side="BOTH"

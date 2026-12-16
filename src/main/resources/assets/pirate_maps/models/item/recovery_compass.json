@@ -1,0 +1,197 @@
+{
+  "parent": "pirate_maps:item/recovery_compass/00",
+  "overrides": [
+    {
+      "predicate": {
+        "pirate_maps:needle": 0.015625
+      },
+      "model": "pirate_maps:item/recovery_compass/01"
+    },
+    {
+      "predicate": {
+        "pirate_maps:needle": 0.046875
+      },
+      "model": "pirate_maps:item/recovery_compass/02"
+    },
+    {
+      "predicate": {
+        "pirate_maps:needle": 0.078125
+      },
+      "model": "pirate_maps:item/recovery_compass/03"
+    },
+    {
+      "predicate": {
+        "pirate_maps:needle": 0.109375
+      },
+      "model": "pirate_maps:item/recovery_compass/04"
+    },
+    {
+      "predicate": {
+        "pirate_maps:needle": 0.140625
+      },
+      "model": "pirate_maps:item/recovery_compass/05"
+    },
+    {
+      "predicate": {
+        "pirate_maps:needle": 0.171875
+      },
+      "model": "pirate_maps:item/recovery_compass/06"
+    },
+    {
+      "predicate": {
+        "pirate_maps:needle": 0.203125
+      },
+      "model": "pirate_maps:item/recovery_compass/07"
+    },
+    {
+      "predicate": {
+        "pirate_maps:needle": 0.234375
+      },
+      "model": "pirate_maps:item/recovery_compass/08"
+    },
+    {
+      "predicate": {
+        "pirate_maps:needle": 0.265625
+      },
+      "model": "pirate_maps:item/recovery_compass/09"
+    },
+    {
+      "predicate": {
+        "pirate_maps:needle": 0.296875
+      },
+      "model": "pirate_maps:item/recovery_compass/10"
+    },
+    {
+      "predicate": {
+        "pirate_maps:needle": 0.328125
+      },
+      "model": "pirate_maps:item/recovery_compass/11"
+    },
+    {
+      "predicate": {
+        "pirate_maps:needle": 0.359375
+      },
+      "model": "pirate_maps:item/recovery_compass/12"
+    },
+    {
+      "predicate": {
+        "pirate_maps:needle": 0.390625
+      },
+      "model": "pirate_maps:item/recovery_compass/13"
+    },
+    {
+      "predicate": {
+        "pirate_maps:needle": 0.421875
+      },
+      "model": "pirate_maps:item/recovery_compass/14"
+    },
+    {
+      "predicate": {
+        "pirate_maps:needle": 0.453125
+      },
+      "model": "pirate_maps:item/recovery_compass/15"
+    },
+    {
+      "predicate": {
+        "pirate_maps:needle": 0.484375
+      },
+      "model": "pirate_maps:item/recovery_compass/16"
+    },
+    {
+      "predicate": {
+        "pirate_maps:needle": 0.515625
+      },
+      "model": "pirate_maps:item/recovery_compass/17"
+    },
+    {
+      "predicate": {
+        "pirate_maps:needle": 0.546875
+      },
+      "model": "pirate_maps:item/recovery_compass/18"
+    },
+    {
+      "predicate": {
+        "pirate_maps:needle": 0.578125
+      },
+      "model": "pirate_maps:item/recovery_compass/19"
+    },
+    {
+      "predicate": {
+        "pirate_maps:needle": 0.609375
+      },
+      "model": "pirate_maps:item/recovery_compass/20"
+    },
+    {
+      "predicate": {
+        "pirate_maps:needle": 0.640625
+      },
+      "model": "pirate_maps:item/recovery_compass/21"
+    },
+    {
+      "predicate": {
+        "pirate_maps:needle": 0.671875
+      },
+      "model": "pirate_maps:item/recovery_compass/22"
+    },
+    {
+      "predicate": {
+        "pirate_maps:needle": 0.703125
+      },
+      "model": "pirate_maps:item/recovery_compass/23"
+    },
+    {
+      "predicate": {
+        "pirate_maps:needle": 0.734375
+      },
+      "model": "pirate_maps:item/recovery_compass/24"
+    },
+    {
+      "predicate": {
+        "pirate_maps:needle": 0.765625
+      },
+      "model": "pirate_maps:item/recovery_compass/25"
+    },
+    {
+      "predicate": {
+        "pirate_maps:needle": 0.796875
+      },
+      "model": "pirate_maps:item/recovery_compass/26"
+    },
+    {
+      "predicate": {
+        "pirate_maps:needle": 0.828125
+      },
+      "model": "pirate_maps:item/recovery_compass/27"
+    },
+    {
+      "predicate": {
+        "pirate_maps:needle": 0.859375
+      },
+      "model": "pirate_maps:item/recovery_compass/28"
+    },
+    {
+      "predicate": {
+        "pirate_maps:needle": 0.890625
+      },
+      "model": "pirate_maps:item/recovery_compass/29"
+    },
+    {
+      "predicate": {
+        "pirate_maps:needle": 0.921875
+      },
+      "model": "pirate_maps:item/recovery_compass/30"
+    },
+    {
+      "predicate": {
+        "pirate_maps:needle": 0.953125
+      },
+      "model": "pirate_maps:item/recovery_compass/31"
+    },
+    {
+      "predicate": {
+        "pirate_maps:needle": 0.984375
+      },
+      "model": "pirate_maps:item/recovery_compass/00"
+    }
+  ]
+}

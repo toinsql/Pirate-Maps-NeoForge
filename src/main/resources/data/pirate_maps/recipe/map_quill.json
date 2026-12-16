@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "minecraft:feather"
+    },
+    {
+      "tag": "pirate_maps:ink"
+    }
+  ],
+  "result": {
+    "id": "pirate_maps:map_quill"
+  }
+}

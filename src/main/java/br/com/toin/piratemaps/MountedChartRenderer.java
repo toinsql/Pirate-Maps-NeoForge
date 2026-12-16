@@ -1,0 +1,244 @@
+package br.com.toin.piratemaps;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.phys.Vec3;
+
+final class MountedChartRenderer extends EntityRenderer<MountedChart> {
+    private static final ResourceLocation PARCHMENT = PirateMaps.key("textures/gui/parchment.png");
+
+    MountedChartRenderer(EntityRendererProvider.Context context) { super(context); }
+
+    @Override
+    public ResourceLocation getTextureLocation(MountedChart chart) { return PARCHMENT; }
+
+    @Override
+    public void render(MountedChart chart, float rotation, float partialTick, PoseStack stack, MultiBufferSource buffers, int light) {
+        Direction right = chart.right();
+        Direction down = chart.face() == Direction.UP ? right.getClockWise() : Direction.DOWN;
+        var frame = new Frame(Vec3.atLowerCornerOf(right.getNormal()), Vec3.atLowerCornerOf(down.getNormal()),
+                Vec3.atLowerCornerOf(chart.face().getNormal()), chart.sheetOrigin().subtract(chart.position()));
+        var part = chart.part();
+        var layout = chart.artwork();
+        var pose = stack.last();
+        var page = layout == null ? null : layout.bounds();
+        if (page == null) {
+            patch(buffers.getBuffer(RenderType.text(PARCHMENT)), pose, frame, part.left(), part.top(),
+                    part.left() + part.width(), part.top() + part.height(), 0, 0, 1, 1, 0, 0xFFFFFFFF);
+            return;
+        }
+        double localX = chart.paperWidth() / (double) (page.maxX() - page.minX());
+        double localZ = chart.paperHeight() / (double) (page.maxZ() - page.minZ());
+        var surface = new MarkSurface(page, part, localX, localZ);
+        var cells = surface.cells();
+        var window = ChartTile.atLevel(cells, ChartTile.fit(page, 64).level());
+        var pins = new ArrayList<ArtworkNetwork.Pin>();
+        drawTiles(chart, layout, frame, surface, window, pose, buffers, false, pins);
+        if (window.level() > 0) {
+            var camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+            var sublevel = SableCharts.containing(chart.level(), chart.position());
+            var delta = SableCharts.toPlot(sublevel, SableCharts.toWorld(chart.level(), camera)).subtract(chart.sheetOrigin());
+            double u = delta.dot(frame.right()), v = delta.dot(frame.down());
+            double nearU = Math.clamp(u, 0, chart.paperWidth()), nearV = Math.clamp(v, 0, chart.paperHeight());
+            int x = Math.clamp((int) Math.floor(page.minX() + nearU / localX), page.minX(), page.maxX() - 1);
+            int z = Math.clamp((int) Math.floor(page.minZ() + nearV / localZ), page.minZ(), page.maxZ() - 1);
+            if (new Vec3(u - nearU, v - nearV, delta.dot(frame.normal())).lengthSqr() < 100) {
+                int section = ChartArtwork.SECTION;
+                int sx = Math.floorDiv(x, section), sz = Math.floorDiv(z, section);
+                var detail = new MapDocument.Bounds((sx - 2) * section, (sz - 2) * section, (sx + 3) * section, (sz + 3) * section);
+                cells.intersection(detail).ifPresent(near ->
+                        drawTiles(chart, layout, frame, surface, ChartTile.fit(near, 25), pose, buffers, true, pins));
+            }
+        }
+        for (var pin : pins) {
+            double u = (pin.x() - page.minX()) * localX;
+            double v = (pin.z() - page.minZ()) * localZ;
+            if (u >= part.left() && u < part.left() + part.width() && v >= part.top() && v < part.top() + part.height()) {
+                renderPin(buffers, pose, frame, u, v, localX, localZ, pin.color());
+            }
+        }
+        var scene = ClientChartArtwork.scene(layout.id(), chart.getId(), page.minX(), page.minZ(), page.maxX(), page.maxZ());
+        var out = buffers.getBuffer(RenderType.debugQuads());
+        for (var ship : ClientChartArtwork.ships(layout.id(), true)) {
+            for (var run : ship.runs()) {
+                double x = run.x(), y = run.y(), z = run.z();
+                double endX = x + run.width(), endZ = z + run.depth();
+                var polygon = List.of(surface.point(ship.x(x, y, z), ship.z(x, y, z)),
+                        surface.point(ship.x(x, y, endZ), ship.z(x, y, endZ)),
+                        surface.point(ship.x(endX, y, endZ), ship.z(endX, y, endZ)),
+                        surface.point(ship.x(endX, y, z), ship.z(endX, y, z)));
+                solid(out, pose, frame, clip(polygon, part), 0.002, 0xFF684331);
+            }
+        }
+        if (scene != null) {
+            for (var marker : scene.deaths()) drawMarks(out, pose, frame, surface, surface.point(marker.x(), marker.z()),
+                    ChartMarkers.DEATH, 0, 0.0025);
+            for (var marker : scene.players()) drawMarks(out, pose, frame, surface, surface.point(marker.x(), marker.z()),
+                    ChartMarkers.SHARED_PLAYER, Math.toRadians(marker.yaw() + 180), 0.0027);
+        }
+        var player = Minecraft.getInstance().player;
+        if (player != null && layout.dimension().equals(PirateMaps.dimension(player.level()))) {
+            var pos = SableCharts.toWorld(player.level(), player.position());
+            var point = surface.point(pos.x(), pos.z());
+            var center = new Point(Math.clamp(point.x(), 0.015, chart.paperWidth() - 0.015),
+                    Math.clamp(point.z(), 0.015, chart.paperHeight() - 0.015));
+            drawMarks(out, pose, frame, surface, center, ChartMarkers.PLAYER, Math.toRadians(player.getYRot() + 180), 0.0028);
+        }
+        super.render(chart, rotation, partialTick, stack, buffers, light);
+    }
+
+    private static void drawTiles(MountedChart chart, MountedChart.Artwork layout, Frame frame, MarkSurface surface,
+                                  ChartTile.Window window, PoseStack.Pose pose, MultiBufferSource buffers,
+                                  boolean detail, List<ArtworkNetwork.Pin> pins) {
+        var page = surface.paper();
+        var part = surface.part();
+        for (int z = window.top(); z <= window.bottom(); z++) {
+            for (int x = window.left(); x <= window.right(); x++) {
+                var tile = new ChartTile(x, z, window.level());
+                var bounds = tile.bounds();
+                double a = Math.max(bounds.minX(), page.minX() + part.left() / surface.dx());
+                double b = Math.max(bounds.minZ(), page.minZ() + part.top() / surface.dz());
+                double c = Math.min(bounds.maxX(), page.minX() + (part.left() + part.width()) / surface.dx());
+                double d = Math.min(bounds.maxZ(), page.minZ() + (part.top() + part.height()) / surface.dz());
+                var texture = ClientChartArtwork.get(layout.id(), chart.getId(), tile, layout.revision(), layout.notes());
+                if (detail && texture == null) continue;
+                var source = texture == null ? PARCHMENT : texture.location();
+                patch(buffers.getBuffer(RenderType.text(source)), pose, frame, (a - page.minX()) * surface.dx(),
+                        (b - page.minZ()) * surface.dz(), (c - page.minX()) * surface.dx(), (d - page.minZ()) * surface.dz(),
+                        texel(a - bounds.minX(), tile.cells()), texel(b - bounds.minZ(), tile.cells()),
+                        texel(c - bounds.minX(), tile.cells()), texel(d - bounds.minZ(), tile.cells()), detail ? 0.0005 : 0, 0xFFFFFFFF);
+                if (!detail && texture != null) pins.addAll(texture.pins());
+            }
+        }
+    }
+
+    private static void drawMarks(VertexConsumer out, PoseStack.Pose pose, Frame frame, MarkSurface surface, Point center,
+                                  List<ChartMarkers.Mark> marks, double angle, double offset) {
+        double cos = Math.cos(angle), sin = Math.sin(angle);
+        for (var mark : marks) {
+            var vertices = List.of(surface.rotate(center, mark.left(), mark.top(), sin, cos),
+                    surface.rotate(center, mark.left(), mark.bottom(), sin, cos),
+                    surface.rotate(center, mark.right(), mark.bottom(), sin, cos),
+                    surface.rotate(center, mark.right(), mark.top(), sin, cos));
+            solid(out, pose, frame, clip(vertices, surface.part()), offset, mark.color());
+        }
+    }
+
+    private static List<Point> clip(List<Point> input, ChartMountPart part) {
+        for (int edge = 0; edge < 4 && !input.isEmpty(); edge++) {
+            var output = new ArrayList<Point>();
+            Point a = input.getLast();
+            double previous = distance(a, edge, part);
+            for (Point b : input) {
+                double current = distance(b, edge, part);
+                if ((previous >= 0) != (current >= 0)) {
+                    double t = previous / (previous - current);
+                    output.add(new Point(a.x() + t * (b.x() - a.x()), a.z() + t * (b.z() - a.z())));
+                }
+                if (current >= 0) output.add(b);
+                a = b;
+                previous = current;
+            }
+            input = output;
+        }
+        return input;
+    }
+
+    private static double distance(Point p, int edge, ChartMountPart part) {
+        return switch (edge) {
+            case 0 -> p.x() - part.left();
+            case 1 -> part.left() + part.width() - p.x();
+            case 2 -> p.z() - part.top();
+            default -> part.top() + part.height() - p.z();
+        };
+    }
+
+    private static void solid(VertexConsumer out, PoseStack.Pose pose, Frame frame, List<Point> polygon, double offset, int color) {
+        for (int i = 1; i < polygon.size() - 1; i++) {
+            Point last = polygon.get(i + 1);
+            for (Point p : List.of(polygon.getFirst(), polygon.get(i), last, last)) {
+                Vec3 at = frame.point(p.x(), p.z(), offset);
+                out.addVertex(pose, (float) at.x(), (float) at.y(), (float) at.z()).setColor(color);
+            }
+        }
+    }
+
+    private record Point(double x, double z) {}
+
+    private record MarkSurface(MapDocument.Bounds paper, ChartMountPart part, double dx, double dz) {
+        MapDocument.Bounds cells() {
+            return new MapDocument.Bounds(paper.minX() + (int) Math.floor(part.left() / dx),
+                    paper.minZ() + (int) Math.floor(part.top() / dz),
+                    Math.min(paper.maxX(), paper.minX() + (int) Math.ceil((part.left() + part.width()) / dx)),
+                    Math.min(paper.maxZ(), paper.minZ() + (int) Math.ceil((part.top() + part.height()) / dz)));
+        }
+
+        Point point(double worldX, double worldZ) {
+            return new Point((worldX / MapDocument.CELL_SIZE - paper.minX()) * dx,
+                    (worldZ / MapDocument.CELL_SIZE - paper.minZ()) * dz);
+        }
+
+        Point rotate(Point center, double x, double z, double sin, double cos) {
+            return new Point(center.x() + (cos * x - sin * z) * dx / ChartArtwork.PIXELS_PER_CELL,
+                    center.z() + (sin * x + cos * z) * dz / ChartArtwork.PIXELS_PER_CELL);
+        }
+    }
+
+    private static float texel(double cell, int span) {
+        return (float) ((ChartArtwork.GUTTER + cell * ChartArtwork.CORE / span) / ChartArtwork.SIZE);
+    }
+
+    private static void renderPin(MultiBufferSource buffers, PoseStack.Pose pose, Frame art, double u, double v,
+                                  double dx, double dz, int color) {
+        var pin = new Frame(art.right(), art.down().scale(0.76).subtract(art.normal().scale(0.65)), art.normal(), Vec3.ZERO);
+        var tip = art.point(u, v, 0.009);
+        dx *= ChartPinGraphics.MOUNT_SCALE;
+        dz *= ChartPinGraphics.MOUNT_SCALE;
+        var shade = buffers.getBuffer(RenderType.debugQuads());
+        solid(shade, pose, art, List.of(new Point(u - dx * 0.27, v - dz * 0.20), new Point(u - dx * 0.16, v + dz * 0.04),
+                new Point(u + dx * 0.09, v + dz * 0.07), new Point(u + dx * 0.06, v - dz * 0.04)), 0.001, 0x504A3121);
+        pinFace(buffers, pose, pin, tip.subtract(art.normal().scale(0.006)), dx, dz, ChartPinGraphics.BASE, 0xFF63472F);
+        pinFace(buffers, pose, pin, tip.subtract(art.normal().scale(0.005)), dx, dz, ChartPinGraphics.HEAD, 0xFF633729);
+        pinFace(buffers, pose, pin, tip, dx, dz, ChartPinGraphics.BASE, 0xFFFFFFFF);
+        pinFace(buffers, pose, pin, tip.add(art.normal().scale(0.0008)), dx, dz, ChartPinGraphics.HEAD, ChartArtwork.pigment(color));
+    }
+
+    private static void pinFace(MultiBufferSource buffers, PoseStack.Pose pose, Frame pin, Vec3 anchor, double dx, double dz,
+                                ResourceLocation texture, int color) {
+        float from = -ChartPinGraphics.TIP;
+        float to = 1 - ChartPinGraphics.TIP;
+        var out = buffers.getBuffer(RenderType.text(texture));
+        vertex(out, pose, anchor.add(pin.point(from * dx, from * dz, 0)), 0, 0, color);
+        vertex(out, pose, anchor.add(pin.point(from * dx, to * dz, 0)), 0, 1, color);
+        vertex(out, pose, anchor.add(pin.point(to * dx, to * dz, 0)), 1, 1, color);
+        vertex(out, pose, anchor.add(pin.point(to * dx, from * dz, 0)), 1, 0, color);
+    }
+
+    private static void patch(VertexConsumer out, PoseStack.Pose pose, Frame frame,
+                              double left, double top, double right, double bottom,
+                              float u0, float v0, float u1, float v1, double offset, int color) {
+        vertex(out, pose, frame.point(left, top, offset), u0, v0, color);
+        vertex(out, pose, frame.point(left, bottom, offset), u0, v1, color);
+        vertex(out, pose, frame.point(right, bottom, offset), u1, v1, color);
+        vertex(out, pose, frame.point(right, top, offset), u1, v0, color);
+    }
+
+    private static void vertex(VertexConsumer out, PoseStack.Pose pose, Vec3 point, float u, float v, int color) {
+        out.addVertex(pose, (float) point.x(), (float) point.y(), (float) point.z()).setColor(color)
+                .setUv(u, v).setLight(LightTexture.FULL_BRIGHT);
+    }
+
+    private record Frame(Vec3 right, Vec3 down, Vec3 normal, Vec3 origin) {
+        Vec3 point(double u, double v, double offset) { return origin.add(right.scale(u)).add(down.scale(v)).add(normal.scale(offset)); }
+    }
+}

@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:ink_sac",
+    { "id": "#c:inks", "required": false },
+    { "id": "#c:ink_sacs", "required": false },
+    { "id": "supplementaries:antique_ink", "required": false }
+  ]
+}
