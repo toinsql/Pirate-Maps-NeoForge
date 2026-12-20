@@ -2,9 +2,9 @@
 
 Mod de cartografia para Minecraft Java 1.21.1 com NeoForge 21.1.248 e Java 21. [Plano aprovado](https://chatgpt.com/space/page_163493d057e48191b97bd8a4a69fffe8)
 
-Para jogar, coloque `pirate_maps-1.1.3.jar` na pasta `mods` da instância, substituindo qualquer versão anterior do Pirate Maps. Em multijogador, instale a mesma versão no servidor e nos clientes. Sable, Create Aeronautics, Corpse e Open Parties and Claims são integrações opcionais.
+Para jogar, coloque `pirate_maps-1.1.4.jar` na pasta `mods` da instância, substituindo qualquer versão anterior do Pirate Maps. Em multijogador, instale a mesma versão no servidor e nos clientes. Sable, Create Aeronautics, Corpse e Open Parties and Claims são integrações opcionais.
 
-[Baixar a versão 1.1.3](https://github.com/toinsql/Pirate-Maps-NeoForge/releases/tag/v1.1.3) · [Ver o litoral](docs/litoral.png)
+[Baixar a versão 1.1.4](https://github.com/toinsql/Pirate-Maps-NeoForge/releases/tag/v1.1.4) · [Ver o litoral](docs/litoral.png)
 
 ![Florestas e relevo no Minecraft](docs/floresta.png)
 
@@ -19,9 +19,13 @@ New-Item -ItemType Directory -Force build/local/tmp
 
 No Linux ou macOS, use `mkdir -p build/local/tmp && ./gradlew -PpirateTestRoot="$PWD/build/local" build`. O JAR fica em `build/local/build/libs/`.
 
-## Cartas da versão 1.1.2
+## Cartas da versão 1.1.4
 
-O pergaminho usa gravuras em sépia, com copas arredondadas e escarpas calculadas a partir da altitude observada, ondas espaçadas e um segundo traço nas águas rasas. A prévia em primeira pessoa usa as mesmas gravuras da carta aberta e da colocada. Enquanto as texturas carregam, a mão mostra o item normal. Cada quadrante tem 16 × 16 pixels na escala de detalhe. Na primeira abertura, cada pixel da carta ocupa 2 × 2 pixels da tela. Home enquadra a folha inteira. O traçado das margens consulta os oito vizinhos. As gravuras usam coordenadas do mundo e podem atravessar as divisões entre quadrantes. Cada espécie usa uma só gravura em tamanho nativo, inclusive nas árvores isoladas. Os carvalhos e pinheiros medem 7 × 8 pixels e as palmeiras, 9 × 8. A distribuição dos troncos usa distâncias mínimas em pixels do mapa, sem fileiras fixas por quadrante. Casas e estruturas têm prioridade sobre a vegetação, que tem prioridade sobre o terreno. Dentro de cada categoria, a gravura mais abaixo na carta tem preferência. Se houver conflito de posição ou de pixels visíveis, a gravura de prioridade menor fica de fora. As anotações do jogador permanecem sobre o mapa. A visão distante usa desenhos menores e, nas escalas mais afastadas, áreas de cor. As cartas já salvas ganham a arte nova quando o servidor as desenha novamente. O território, os textos e os recortes mantêm as coordenadas originais.
+O chão usa dez famílias de texturas em dois tons claros de sépia. Mato, flores, folhas, agulhas, samambaias, brejo, capim seco, areia, pedrinhas e neve variam conforme o bioma. Os detalhes aparecem abaixo das escarpas, das árvores e das casas. A densidade diminui ao afastar a carta.
+
+![Amostras do chão por bioma](docs/solo.png)
+
+O pergaminho usa gravuras em sépia, com copas arredondadas e escarpas calculadas a partir da altitude observada, ondas espaçadas e um segundo traço nas águas rasas. A prévia em primeira pessoa usa as mesmas gravuras da carta aberta e da colocada. Enquanto as texturas carregam, a mão mostra o item normal. Cada quadrante tem 16 × 16 pixels na escala de detalhe. Na primeira abertura, cada pixel da carta ocupa 2 × 2 pixels da tela. Home enquadra a folha inteira. O traçado das margens consulta os oito vizinhos. As gravuras usam coordenadas do mundo e podem atravessar as divisões entre quadrantes. Cada espécie usa uma só gravura em tamanho nativo, inclusive nas árvores isoladas. Os carvalhos medem 9 × 9 pixels, os pinheiros 9 × 11 e as palmeiras 10 × 10. O encaixe segue a silhueta de cada espécie, com clareiras entre os grupos. Casas e estruturas têm prioridade sobre a vegetação, que tem prioridade sobre o terreno. Dentro de cada categoria, a gravura mais abaixo na carta tem preferência. Se houver conflito de posição ou de pixels visíveis, a gravura de prioridade menor fica de fora. As anotações do jogador permanecem sobre o mapa. A visão distante usa desenhos menores e, nas escalas mais afastadas, áreas de cor. As cartas já salvas ganham a arte nova quando o servidor as desenha novamente. O território, os textos e os recortes mantêm as coordenadas originais.
 
 ## Testes no Windows
 

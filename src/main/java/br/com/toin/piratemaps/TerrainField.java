@@ -19,6 +19,7 @@ final class TerrainField {
     private static final int CELL = ChartArtwork.PIXELS_PER_CELL;
     static final int SAMPLE_MARGIN = 4;
     private final int[][] samples, heights;
+    private final GroundTexture[][] ground;
     private final int minCellX;
     private final int minCellZ;
     private final MapDocument.Bounds paper;
@@ -38,6 +39,7 @@ final class TerrainField {
         int size = cells + margin * 2;
         samples = new int[size][size];
         heights = new int[size][size];
+        ground = step <= 2 ? new GroundTexture[size][size] : null;
 
         for (int z = 0; z < size; z++) {
             for (int x = 0; x < size; x++) {
@@ -47,6 +49,7 @@ final class TerrainField {
                 var terrain = map.terrain.get(cell);
                 if (terrain == null) continue;
                 samples[z][x] = category(terrain);
+                if (ground != null) ground[z][x] = GroundTexture.of(terrain);
                 heights[z][x] = terrain.elevation();
             }
         }
@@ -145,7 +148,10 @@ final class TerrainField {
                     else if (water && pitch >= 8 && land(grid, k, 2, stride)) color = 0xFFAF795A;
                     else if (water) color = 0xFFEDCC98;
                     else if (pitch <= 4 || kind == LAVA) color = COLORS[kind];
-                    else if (kind == SAND && (ChartInk.hash(wx, wz) & 63) == 0) color = 0xFFC99163;
+                    else {
+                        var texture = ground[Math.floorDiv(wz, CELL) - minCellZ][Math.floorDiv(wx, CELL) - minCellX];
+                        if (texture != null) color = texture.sample(wx / step, wz / step, pitch, color);
+                    }
                     inside = !edge;
                     if (inside && !water && pitch >= 4) {
                         int cliff = scarp(levels, k, stride, wx / step, wz / step, pitch);

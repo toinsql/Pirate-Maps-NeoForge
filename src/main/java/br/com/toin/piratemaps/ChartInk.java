@@ -34,7 +34,7 @@ final class ChartInk {
                 }
             }
         } else if (ridge && !kind.equals("jungle_ridge")) {
-            if ((seed & 3) == 0) out.sprite("atlas/highland", cx, cy);
+            return; // Scree is part of the terrain, below cliff edges.
         } else if (woods || ridge || kind.equals("swamp")) {
             String biome = cell.biome();
             String group = kind.equals("swamp") ? "reed"
@@ -46,15 +46,12 @@ final class ChartInk {
             out.fill(cx - 2, cy, cx + 2, cy + 1, INK);
             out.fill(cx, cy + 1, cx + 3, cy + 2, LIGHT);
         } else if (kind.equals("sand")) {
-            if ((seed & 3) == 0) out.sprite("atlas/sand", cx, cy);
+            return;
         } else if ((seed & 7) == 0 && density >= 4) {
             out.sprite("atlas/oak2", cx + Math.floorMod(seed >>> 6, 5) - 2,
                     cy + Math.floorMod(seed >>> 14, 5) - 2);
         } else if (pitch == 16 && (seed & 15) == 4) {
             out.sprite("atlas/shrub", cx, cy);
-        } else if ((seed & 3) != 0) {
-            out.sprite((seed & 4) == 0 ? "atlas/grass" : "atlas/tuft",
-                    cx + (seed >> 8 & 3) - 2, cy + (seed >> 12 & 3) - 2);
         }
     }
 
