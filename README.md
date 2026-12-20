@@ -2,7 +2,26 @@
 
 Mod de cartografia para Minecraft Java 1.21.1 com NeoForge 21.1.248 e Java 21. [Plano aprovado](https://chatgpt.com/space/page_163493d057e48191b97bd8a4a69fffe8)
 
-Para jogar, coloque `pirate_maps-0.1.0-dev.jar` na pasta `mods` da instância. Em multijogador, instale a mesma versão no servidor e nos clientes. Sable, Create Aeronautics, Corpse e Open Parties and Claims são integrações opcionais.
+Para jogar, coloque `pirate_maps-1.1.3.jar` na pasta `mods` da instância, substituindo qualquer versão anterior do Pirate Maps. Em multijogador, instale a mesma versão no servidor e nos clientes. Sable, Create Aeronautics, Corpse e Open Parties and Claims são integrações opcionais.
+
+[Baixar a versão 1.1.3](https://github.com/toinsql/Pirate-Maps-NeoForge/releases/tag/v1.1.3) · [Ver o litoral](docs/litoral.png)
+
+![Florestas e relevo no Minecraft](docs/floresta.png)
+
+## Compilar com Java 21
+
+Para compilar sem depender da unidade F, rode o Gradle Wrapper na raiz do projeto com uma pasta de trabalho local.
+
+```powershell
+New-Item -ItemType Directory -Force build/local/tmp
+.\gradlew.bat "-PpirateTestRoot=$PWD/build/local" build
+```
+
+No Linux ou macOS, use `mkdir -p build/local/tmp && ./gradlew -PpirateTestRoot="$PWD/build/local" build`. O JAR fica em `build/local/build/libs/`.
+
+## Cartas da versão 1.1.2
+
+O pergaminho usa gravuras em sépia, com copas arredondadas e escarpas calculadas a partir da altitude observada, ondas espaçadas e um segundo traço nas águas rasas. A prévia em primeira pessoa usa as mesmas gravuras da carta aberta e da colocada. Enquanto as texturas carregam, a mão mostra o item normal. Cada quadrante tem 16 × 16 pixels na escala de detalhe. Na primeira abertura, cada pixel da carta ocupa 2 × 2 pixels da tela. Home enquadra a folha inteira. O traçado das margens consulta os oito vizinhos. As gravuras usam coordenadas do mundo e podem atravessar as divisões entre quadrantes. Cada espécie usa uma só gravura em tamanho nativo, inclusive nas árvores isoladas. Os carvalhos e pinheiros medem 7 × 8 pixels e as palmeiras, 9 × 8. A distribuição dos troncos usa distâncias mínimas em pixels do mapa, sem fileiras fixas por quadrante. Casas e estruturas têm prioridade sobre a vegetação, que tem prioridade sobre o terreno. Dentro de cada categoria, a gravura mais abaixo na carta tem preferência. Se houver conflito de posição ou de pixels visíveis, a gravura de prioridade menor fica de fora. As anotações do jogador permanecem sobre o mapa. A visão distante usa desenhos menores e, nas escalas mais afastadas, áreas de cor. As cartas já salvas ganham a arte nova quando o servidor as desenha novamente. O território, os textos e os recortes mantêm as coordenadas originais.
 
 ## Testes no Windows
 
@@ -11,7 +30,7 @@ Para jogar, coloque `pirate_maps-0.1.0-dev.jar` na pasta `mods` da instância. E
 .\test-on-f.ps1 build
 .\test-on-f.ps1 build -PpirateQa runGameTestServer
 .\test-on-f.ps1 build -PpirateQa '-PpirateSableJar=C:\Projetos\Mod\PiratesWorldGen\run\mods\sable-neoforge-1.21.1-2.0.5.jar' runGameTestServer
-.\test-on-f.ps1 build -PpirateQa '-PpirateCorpseJar=C:\Projetos\Mod\PiratesWorldGen\run\mods\corpse-neoforge-1.21.1-1.1.13.jar' runGameTestServer
+.\test-on-f.ps1 build -PpirateQa '-PpirateCorpseJar=C:\Projetos\Mod\PiratesWorldGen\run\mods\corpse-neoforge-1.21.1-1.1.23.jar' runGameTestServer
 ```
 
 `runClient` abre uma janela normal do Minecraft com o mod. `runGameTestServer` executa os testes automáticos sem abrir uma janela. O script direciona o Gradle, os arquivos temporários e os mundos de teste para `F:\PirateMaps-Test`. Use `-RunRoot F:\PirateMaps-Test\server-validation` para testar um build separado enquanto o cliente está aberto. Os relatórios ficam em `build\reports` e o log do servidor em `gametest\logs\latest.log`, sob a pasta de execução.
@@ -71,7 +90,7 @@ O teste `pirateClaimsQa` seleciona um mundo descartável em `client-claims\saves
 .\test-on-f.ps1 -RunRoot 'F:\PirateMaps-Test\biome-validation' "-PpirateWorldgenJars=$($worldgen.FullName -join ';')" '-PpirateVisualQa=Pirate Visual QA' runClient
 ```
 
-## Ações disponíveis durante o desenvolvimento
+## Como jogar
 
 - Fabrique uma carta com papel, bússola e tinta. Abra na mão com o botão direito ou use `M` enquanto carrega uma carta. Use `Home` para enquadrar a folha inteira.
 - Fabrique o estojo com quatro couros e um lingote de cobre. Use o botão direito com o estojo na mão para guardar até nove cartas. Retire uma carta para usá-la.
@@ -85,7 +104,7 @@ O teste `pirateClaimsQa` seleciona um mundo descartável em `client-claims\saves
 - Agache e clique com a carta em outro jogador para entregá-la e transferir a propriedade. Quem pegar uma carta dropada inicia uma posse temporária.
 - Abra **Editores** no topo da carta para autorizar um jogador conectado ou revogar um editor. Quem controla a carta durante a posse temporária pode editar a lista. Guardar, colocar ou largar a carta antes do prazo devolve o controle e os editores ao dono original. Carregar a carta por mais de cinco minutos consolida a posse e as alterações na lista. Sair do servidor com a carta no inventário pausa a contagem.
 - Use **Mostrar posição** com a carta na mão ou colocada ao alcance. Para autorizar a carta que outro jogador está segurando, interaja com ele de mão vazia. Pressione `H` para revogar de longe. Cópias e recortes precisam de novas autorizações.
-- Com Sable instalado, a carta mostra todos os sublevels carregados na área visível e pode ser colocada sobre o convés de um deles. Os contornos chegam em lotes. Estruturas muito grandes usam um traço mais simples que cobre a silhueta inteira.
+- Com Sable instalado, a carta mostra os navios à vista de quem a consulta. O servidor verifica a dimensão, a área da carta e se há uma linha de visão livre até o casco, a até 96 blocos e 45° do centro da mira. A visão é recalculada periodicamente para cada jogador. Em cascos grandes, o servidor verifica uma amostra de pontos e pode deixar de detectar uma ponta muito pequena. A carta pode ser colocada no convés.
 - Ao renascer, o jogador recebe uma bússola para a última morte. Com um corpo compatível, ela desaparece ao interagir com ele. Sem corpo, desaparece ao chegar perto do local. As marcas de morte ficam nos mapas que o jogador carregava e podem ser apagadas com o botão direito na tela.
 - Use os ícones no topo da carta para escolher alfinete, pincel ou pena. Leve a ferramenta no inventário e escolha a cor do alfinete ou do pincel na paleta. Um alfinete é usado por marca. A tinta da pena e o corante do pincel rendem várias ações. Use botão direito para apagar, Shift+clique para editar uma marca ou texto e Ctrl+Z/Y para desfazer ou refazer seus traços.
 - Com a pena e tinta no inventário, use o carimbo para aplicar âncora, rosa dos ventos ou ondas. Use o ícone de X para marcar um tesouro e escrever a pista. Com as ferramentas recolhidas, qualquer leitor da carta pode clicar no X para ler a pista. Um recorte leva a pista com o quadrante que contém o centro do X.

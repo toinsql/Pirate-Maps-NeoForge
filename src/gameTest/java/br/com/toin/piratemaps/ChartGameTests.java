@@ -216,11 +216,9 @@ public final class ChartGameTests {
         var map = MapDocument.create(UUID.randomUUID(), PirateMaps.dimension(helper.getLevel()), 0, 0);
         var grass = new MapDocument.Terrain("minecraft:plains", "plain", 64);
         int size = ChartArtwork.SIZE, padding = ChartArtwork.GUTTER;
-        var grain = new java.awt.image.BufferedImage(1, 1, java.awt.image.BufferedImage.TYPE_INT_ARGB);
-        grain.setRGB(0, 0, 0xFFEAD2AB);
         var picture = new java.awt.image.BufferedImage(size, size, java.awt.image.BufferedImage.TYPE_INT_ARGB);
         map.terrain.put(new MapDocument.Cell(5, 5, MapDocument.SURFACE), grass);
-        var lone = new TerrainField(map, 0, 0).paint(picture, grain, -padding, -padding, padding);
+        var lone = new TerrainField(map, 0, 0).paint(picture, -padding, -padding, padding);
         int step = ChartArtwork.PIXELS_PER_CELL;
         int center = 5 * step + step / 2;
         helper.assertTrue(lone.contains(center + 0.5, center + 0.5), "A single discovered chunk has an interior");
@@ -232,7 +230,7 @@ public final class ChartGameTests {
         }
         helper.assertTrue(darkBefore < 170, "The isolated chunk has engraved ink at its exposed edge");
         map.terrain.put(new MapDocument.Cell(6, 5, MapDocument.SURFACE), grass);
-        var connected = new TerrainField(map, 0, 0).paint(picture, grain, -padding, -padding, padding);
+        var connected = new TerrainField(map, 0, 0).paint(picture, -padding, -padding, padding);
         int darkAfter = 255;
         for (int x = seam - 6; x <= seam + 5; x++) {
             darkAfter = Math.min(darkAfter, picture.getRGB(x + padding, center + padding) >> 16 & 255);
@@ -396,13 +394,15 @@ public final class ChartGameTests {
         var west = readPicture(map, -1, -1);
         var east = readPicture(map, 0, -1);
         var south = readPicture(map, -1, 0);
-        for (int coordinate = 0; coordinate < ChartArtwork.SIZE; coordinate++) {
+        int core = ChartArtwork.CORE;
+        helper.assertTrue(west.getWidth() == ChartArtwork.textureSize(0), "Detailed charts retain the fine ink grid");
+        for (int coordinate = 0; coordinate < west.getWidth(); coordinate++) {
             for (int i = 0; i < ChartArtwork.GUTTER * 2; i++) {
-                helper.assertTrue(west.getRGB(ChartArtwork.CORE + i, coordinate) == east.getRGB(i, coordinate),
+                helper.assertTrue(west.getRGB(core + i, coordinate) == east.getRGB(i, coordinate),
                         "The horizontal texture boundary differs at " + coordinate + ", " + i);
-                helper.assertTrue(west.getRGB(coordinate, ChartArtwork.CORE + i) == south.getRGB(coordinate, i),
+                helper.assertTrue(west.getRGB(coordinate, core + i) == south.getRGB(coordinate, i),
                         "The vertical texture boundary differs at " + coordinate + ", " + i + " ("
-                                + Integer.toHexString(west.getRGB(coordinate, ChartArtwork.CORE + i)) + " versus "
+                                + Integer.toHexString(west.getRGB(coordinate, core + i)) + " versus "
                                 + Integer.toHexString(south.getRGB(coordinate, i)) + ")");
             }
         }

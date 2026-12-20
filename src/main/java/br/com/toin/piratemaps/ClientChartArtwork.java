@@ -21,7 +21,8 @@ final class ClientChartArtwork {
     private static final java.util.Map<UUID, Integer> SCENE_TICKS = new LinkedHashMap<>();
     private static final java.util.Map<UUID, ChartOverlayNetwork.Overlay> SCENES = new LinkedHashMap<>();
     private static final ChartShipNetwork.Assembly SHIP_PAGES = new ChartShipNetwork.Assembly();
-    private static final LinkedHashMap<ChartShipNetwork.View, List<SableCharts.Silhouette>> SHIPS = new LinkedHashMap<>(16, 0.75F, true);
+    private record Sighting(int tick, List<SableCharts.Silhouette> ships) {}
+    private static final LinkedHashMap<ChartShipNetwork.View, Sighting> SHIPS = new LinkedHashMap<>(16, 0.75F, true);
     private static int tick;
 
     static Texture get(UUID chart, int mount, int x, int z, long revision, long notes) {
@@ -104,13 +105,18 @@ final class ClientChartArtwork {
         if (complete == null) return;
         if (complete.isEmpty()) SHIPS.remove(page.view());
         else {
-            SHIPS.put(page.view(), complete);
+            SHIPS.put(page.view(), new Sighting(tick, complete));
             if (SHIPS.size() > CACHE_SIZE) SHIPS.pollFirstEntry();
         }
     }
 
     static List<SableCharts.Silhouette> ships(UUID chart, boolean mounted) {
-        return SHIPS.getOrDefault(new ChartShipNetwork.View(chart, mounted), List.of());
+        var sighting = SHIPS.get(new ChartShipNetwork.View(chart, mounted));
+        return sighting != null && tick - sighting.tick <= 15 ? sighting.ships : List.of();
+    }
+
+    static void forgetOpenShips(UUID chart) {
+        SHIPS.remove(new ChartShipNetwork.View(chart, false));
     }
 
     static void receive(ArtworkNetwork.Picture packet) {
@@ -130,7 +136,8 @@ final class ClientChartArtwork {
         var location = location(packet.id(), tile);
         try {
             NativeImage image = NativeImage.read(new ByteArrayInputStream(packet.image()));
-            if (image.getWidth() != ChartArtwork.SIZE || image.getHeight() != ChartArtwork.SIZE) {
+            int size = ChartArtwork.textureSize(tile.level());
+            if (image.getWidth() != size || image.getHeight() != size) {
                 image.close();
                 return;
             }

@@ -1,99 +1,172 @@
 package br.com.toin.piratemaps;
 
-/** Selects and places engraved motifs in the same world cells at every scale. */
+/** Stamps are native texels. A tile's neighbourhood is a row-major 3x3 bit mask. */
 final class ChartInk {
-    private static final String[] BROADLEAF = {"oak_round", "grove_oak", "oak_old"};
-    private static final String[] EVERGREEN = {"pine_sparse", "grove_pine", "pine_copse"};
-    private static final String[] PALMS = {"palm", "grove_palm", "palm_bent"};
-    private static final String[] MOUNTAIN = {"ridge_high", "ridge_low", "peak_hook"};
-    private static final String[] WATER = {"ripples", "sea_swell", "sea_foam"};
+    private static final int NORTH = 2, WEST = 8, EAST = 32, SOUTH = 128;
+    private static final int INK = 0xFF673A2A, LIGHT = 0xFFA56D4C;
 
-    static void tile(Canvas paper, MapNetwork.Tile tile, int left, int top, int neighbors, int exposed) {
-        int code = hash(tile.x(), tile.z());
-        int chance = code & 15;
-        int jitter = exposed >= 2 ? 1 : 2;
-        int x = left + 8 + Math.floorMod(code >>> 9, jitter * 2 + 1) - jitter;
-        int y = top + 8 + Math.floorMod(code >>> 17, jitter * 2 + 1) - jitter;
-        int variation = code >>> 21;
-        switch (tile.symbol()) {
-            case "water" -> {
-                if (exposed == 4) draw(paper, "ripples", x, y, 14);
-                else if (neighbors > 1 && chance < 3) draw(paper, "surf", x, y, 17);
-                else if (neighbors > 0 && chance < 12) draw(paper, WATER, variation, x, y, 12 + Math.floorMod(variation, 5));
-                if (neighbors >= 3) {
-                    int offset = Math.floorMod(variation, 4);
-                    paper.hLine(left + offset, left + 3 + offset, top + 3, 0x466C6350);
-                    paper.hLine(left + 8 - offset, left + 13 - offset, top + 13, 0x416C6350);
+    static void tile(Canvas out, MapDocument.Terrain cell, int x, int z, int left, int top, int pitch, int mask) {
+        int seed = hash(x, z);
+        int cx = left + pitch / 2, cy = top + pitch / 2;
+        int sides = Integer.bitCount(mask & (NORTH | WEST | SOUTH | EAST));
+        int density = Integer.bitCount(mask);
+        String kind = cell.symbol();
+        boolean sea = kind.equals("water");
+        boolean ridge = kind.equals("mountain") || kind.equals("jungle_ridge");
+        boolean woods = kind.equals("forest") || kind.equals("taiga") || kind.equals("jungle");
+        if (pitch <= 4) {
+            if (pitch == 4 && (seed & 3) != 0) {
+                cx += Math.floorMod(seed >>> 8, 3) - 1;
+                cy += Math.floorMod(seed >>> 11, 3) - 1;
+                if (woods) out.sprite("atlas/sapling", cx, cy);
+                else if (sea && sides == 4 && (seed & 4) == 0) out.sprite("atlas/ripple", cx, cy);
+            }
+            return;
+        }
+        if (sea) {
+            if (sides < 2) return;
+            // Four staggered bands per 16-texel atlas repeat, even across negative coordinates.
+            for (int v = 2; v < pitch; v += 4) {
+                int row = Math.floorMod(z * pitch + v, 16) / 4;
+                for (int u = 2 + (row & 1) * 4; u < pitch; u += 8) {
+                    int wave = hash(x * pitch + u, z * pitch + v);
+                    if ((wave & 7) != 0) out.sprite("atlas/wave" + ((wave >>> 5) & 1), left + u, top + v);
                 }
             }
-            case "lava" -> {
-                if (chance < 11) {
-                    paper.hLine(x - 3, x, y - 1, 0xA1804B31);
-                    paper.hLine(x, x + 2, y, 0x9A804B31);
-                    if (neighbors > 2) paper.hLine(x - 1, x + 3, y + 3, 0x7A804B31);
-                }
-            }
-            case "mountain" -> {
-                if (exposed == 4) draw(paper, "ridge_low", x, y, 15);
-                else if (chance < 10 + neighbors) draw(paper, MOUNTAIN, variation, x, y, 16 + Math.floorMod(variation, 9));
-                if (chance < 5 && neighbors > 1) {
-                    paper.hLine(x + 3, x + 5, y + 5, 0x756F512F);
-                    paper.hLine(x + 6, x + 8, y + 4, 0x666F512F);
-                }
-            }
-            case "jungle_ridge" -> {
-                if (exposed == 4 || chance < 8) draw(paper, MOUNTAIN, variation, x, y, 16 + Math.floorMod(variation, 6));
-                else draw(paper, PALMS, variation, x, y, 14 + Math.floorMod(variation, 7));
-                if (neighbors >= 2 && chance < 5) draw(paper, PALMS, variation + 1, x + 5, y + 4, 10);
-            }
-            case "swamp" -> {
-                if (exposed == 4 || chance < 7) draw(paper, "reeds", x, y, 13 + Math.floorMod(variation, 5));
-                else if (chance < 15) draw(paper, BROADLEAF, variation, x, y, 14 + Math.floorMod(variation, 5));
-            }
-            case "forest", "taiga", "jungle" -> {
-                String biome = tile.biome();
-                boolean tropical = tile.symbol().equals("jungle") || biome.contains("jungle") || biome.contains("tropical");
-                boolean boreal = tile.symbol().equals("taiga") || biome.contains("taiga") || biome.contains("pine") || biome.contains("spruce");
-                String[] grove = tropical ? PALMS : boreal ? EVERGREEN : BROADLEAF;
-                if (exposed == 4) draw(paper, grove, 0, x, y, 15);
-                else if (chance < 9 + neighbors * 2) {
-                    draw(paper, grove, variation, x, y, 15 + Math.floorMod(variation, neighbors >= 2 ? 9 : 5));
-                }
-                if (neighbors == 4 && chance < 4) draw(paper, grove, variation + 1, x - 5, y + 4, 10);
-                else if (neighbors < 3 && chance < 8) speckle(paper, x + 5, y + 4, 0x7C78593A);
-            }
-            case "sand" -> {
-                if (exposed == 4 || chance < (tile.biome().contains("desert") ? 10 : 6)) draw(paper, "sandbank", x, y, 14);
-                else if (chance < 9) speckle(paper, x, y, 0x767D5D3C);
-            }
-            default -> {
-                if (exposed == 4 || chance < 5) draw(paper, "meadow", x, y, 12);
-                else if (chance < 10) speckle(paper, x, y, 0x6F8A6A47);
-            }
+        } else if (ridge && !kind.equals("jungle_ridge")) {
+            if ((seed & 3) == 0) out.sprite("atlas/highland", cx, cy);
+        } else if (woods || ridge || kind.equals("swamp")) {
+            String biome = cell.biome();
+            String group = kind.equals("swamp") ? "reed"
+                    : ridge || kind.equals("jungle") || biome.contains("jungle") ? "palm"
+                    : kind.equals("taiga") || biome.contains("taiga") || biome.contains("spruce") || biome.contains("pine")
+                    ? "pine" : "oak";
+            vegetation(out, group, x, z, left, top, pitch, mask, seed);
+        } else if (kind.equals("lava")) {
+            out.fill(cx - 2, cy, cx + 2, cy + 1, INK);
+            out.fill(cx, cy + 1, cx + 3, cy + 2, LIGHT);
+        } else if (kind.equals("sand")) {
+            if ((seed & 3) == 0) out.sprite("atlas/sand", cx, cy);
+        } else if ((seed & 7) == 0 && density >= 4) {
+            out.sprite("atlas/oak2", cx + Math.floorMod(seed >>> 6, 5) - 2,
+                    cy + Math.floorMod(seed >>> 14, 5) - 2);
+        } else if (pitch == 16 && (seed & 15) == 4) {
+            out.sprite("atlas/shrub", cx, cy);
+        } else if ((seed & 3) != 0) {
+            out.sprite((seed & 4) == 0 ? "atlas/grass" : "atlas/tuft",
+                    cx + (seed >> 8 & 3) - 2, cy + (seed >> 12 & 3) - 2);
         }
     }
 
-    static void landmark(Canvas paper, String type, int x, int y) {
-        String art = type.contains("village") || type.contains("settlement") || type.contains("hamlet") ? "village"
+    private static void vegetation(Canvas out, String group, int x, int z, int left, int top,
+                                   int pitch, int mask, int seed) {
+        String name = switch (group) {
+            case "oak" -> "atlas/oak2";
+            case "pine" -> "atlas/pine2";
+            case "palm" -> "atlas/palm3";
+            default -> "atlas/reed1";
+        };
+        boolean reeds = group.equals("reed");
+        boolean[] points = Canopy.pattern(name);
+        int count = 0;
+        for (int v = 0; v < pitch; v++) {
+            int wz = z * pitch + v;
+            for (int u = 0; u < pitch; u++) {
+                int wx = x * pitch + u;
+                if (!points[Canopy.index(wx, wz)]) continue;
+                int h = hash(wx, wz);
+                if (reeds && (h & 3) == 0) continue;
+                int corner = (v < pitch / 2 ? 0 : 6) + (u < pitch / 2 ? 0 : 2);
+                if ((mask & (1 << corner)) == 0 && (h & 7) == 1) continue;
+                if ((u < 3 && (mask & WEST) == 0) || (u >= pitch - 3 && (mask & EAST) == 0)
+                        || (v < 3 && (mask & NORTH) == 0) || (v >= pitch - 3 && (mask & SOUTH) == 0)) continue;
+                out.sprite(name, left + u, top + v);
+                count++;
+            }
+        }
+        if (count == 0 && (mask == 0 || (reeds && pitch == 16))) {
+            int drift = pitch == 16 ? 5 : 3;
+            out.sprite(name, left + pitch / 2 + Math.floorMod(seed, drift) - drift / 2,
+                    top + pitch / 2 + Math.floorMod(seed >>> 9, drift) - drift / 2);
+        }
+    }
+
+    // Grow small stands on a wrapping sheet. The footprint includes the anchor
+    // just like ChartArtwork.Coverage, so transparent corners can interlock.
+    private static final class Canopy {
+        private static final int SIDE = 512, MASK = SIDE - 1;
+        private static final java.util.Map<String, boolean[]> PATTERNS = new java.util.concurrent.ConcurrentHashMap<>();
+
+        static int index(int x, int z) { return (z & MASK) * SIDE + (x & MASK); }
+        static boolean[] pattern(String name) { return PATTERNS.computeIfAbsent(name, Canopy::pack); }
+
+        private static boolean[] pack(String name) {
+            var art = ChartArtwork.loadStamp(name);
+            var random = new java.util.Random(0x75C9A31EL);
+            boolean[] points = new boolean[SIDE * SIDE], blocked = new boolean[points.length];
+            int w = art.getWidth(), h = art.getHeight();
+            var pixels = new java.util.HashSet<Integer>();
+            for (int y = 0; y < h; y++) for (int x = 0; x < w; x++)
+                if ((art.getRGB(x, y) >>> 24) != 0) pixels.add(y * SIDE + x);
+            pixels.add(h / 2 * SIDE + w / 2);
+            var conflicts = new java.util.HashSet<Integer>();
+            for (int p : pixels) for (int q : pixels) conflicts.add(p - q);
+            var neighbours = new java.util.ArrayList<Integer>();
+            for (int dz = -h; dz <= h; dz++) for (int dx = -w; dx <= w; dx++) {
+                int offset = dz * SIDE + dx;
+                if (conflicts.contains(offset)) continue;
+                if (conflicts.contains(offset + 1) || conflicts.contains(offset - 1)
+                        || conflicts.contains(offset + SIDE) || conflicts.contains(offset - SIDE))
+                    neighbours.add(offset);
+            }
+            int[] excluded = conflicts.stream().mapToInt(Integer::intValue).toArray();
+            // Reserve clearings before growing the stands, independent of cell borders.
+            for (int row = 0; row < SIDE; row += 64) for (int col = 0; col < SIDE; col += 64) {
+                int x = col + 10 + random.nextInt(44), z = row + 10 + random.nextInt(44);
+                int rx = 12 + random.nextInt(7), rz = 12 + random.nextInt(7);
+                for (int v = -rz; v <= rz; v++) for (int u = -rx; u <= rx; u++)
+                    if (u * u * rz * rz + v * v * rx * rx <= rx * rx * rz * rz) blocked[index(x + u, z + v)] = true;
+            }
+            int[] order = new int[points.length];
+            for (int i = 0; i < order.length; i++) {
+                int j = random.nextInt(i + 1);
+                order[i] = order[j];
+                order[j] = i;
+            }
+            for (int pos : order) {
+                if (blocked[pos]) continue;
+                plant(pos, points, blocked, excluded);
+                java.util.Collections.shuffle(neighbours, random);
+                for (int offset : neighbours) {
+                    int next = shift(pos, offset);
+                    if (!blocked[next]) plant(next, points, blocked, excluded);
+                }
+            }
+            return points;
+        }
+
+        private static int shift(int pos, int offset) {
+            int dz = Math.floorDiv(offset + SIDE / 2, SIDE);
+            return index(pos % SIDE + offset - dz * SIDE, pos / SIDE + dz);
+        }
+
+        private static void plant(int pos, boolean[] points, boolean[] blocked, int[] excluded) {
+            points[pos] = true;
+            for (int offset : excluded) blocked[shift(pos, offset)] = true;
+        }
+    }
+
+    static void landmark(Canvas out, String type, int x, int y, int step) {
+        if (step > 2) {
+            out.sprite("atlas/house", x, y);
+            return;
+        }
+        String art = type.contains("village") || type.contains("settlement") || type.contains("hamlet") ? (step == 1 ? "village" : "cottage")
                 : type.contains("dock") || type.contains("ship") || type.contains("harbor") || type.contains("port") ? "dock" : "fort";
-        draw(paper, art, x, y - 3, 23);
+        out.sprite("atlas/" + art, x, y - 2);
     }
 
-    private static void draw(Canvas paper, String[] variants, int choice, int x, int y, int size) {
-        draw(paper, variants[Math.floorMod(choice, variants.length)], x, y, size);
-    }
-
-    private static void draw(Canvas paper, String art, int x, int y, int size) {
-        paper.sprite(art, x - size / 2, y - size / 2, size);
-    }
-
-    private static void speckle(Canvas paper, int x, int y, int ink) {
-        paper.fill(x - 1, y - 2, x, y - 1, ink);
-        paper.fill(x + 1, y, x + 2, y + 1, ink);
-        paper.fill(x - 2, y + 1, x - 1, y + 2, ink);
-    }
-
-    private static int hash(int x, int z) {
+    static int hash(int x, int z) {
         int seed = x * 0x45d9f3b ^ Integer.rotateLeft(z * 0x27d4eb2d, 13);
         seed = (seed ^ (seed >>> 16)) * 0x45d9f3b;
         return seed ^ (seed >>> 16);
@@ -101,9 +174,7 @@ final class ChartInk {
 
     interface Canvas {
         void fill(int left, int top, int right, int bottom, int color);
-        void sprite(String name, int x, int y, int size);
-
-        default void hLine(int from, int to, int y, int color) { fill(from, y, to + 1, y + 1, color); }
+        void sprite(String name, int x, int y);
         default void vLine(int x, int from, int to, int color) { fill(x, from, x + 1, to + 1, color); }
     }
 }

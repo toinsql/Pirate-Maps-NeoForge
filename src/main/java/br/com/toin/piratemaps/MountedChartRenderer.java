@@ -41,13 +41,17 @@ final class MountedChartRenderer extends EntityRenderer<MountedChart> {
         double localZ = chart.paperHeight() / (double) (page.maxZ() - page.minZ());
         var surface = new MarkSurface(page, part, localX, localZ);
         var cells = surface.cells();
-        var window = ChartTile.atLevel(cells, ChartTile.fit(page, 64).level());
+        int baseLevel = ChartTile.fit(page, 64).level();
+        var camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        var sublevel = SableCharts.containing(chart.level(), chart.position());
+        var delta = SableCharts.toPlot(sublevel, SableCharts.toWorld(chart.level(), camera)).subtract(chart.sheetOrigin());
+        double distance = Math.abs(delta.dot(frame.normal()));
+        double density = distance * ChartArtwork.CORE / Minecraft.getInstance().getWindow().getHeight();
+        int sampling = density > 2 ? 2 : density > 0.9 ? 1 : 0;
+        var window = ChartTile.atLevel(cells, baseLevel == 0 ? sampling : baseLevel);
         var pins = new ArrayList<ArtworkNetwork.Pin>();
         drawTiles(chart, layout, frame, surface, window, pose, buffers, false, pins);
-        if (window.level() > 0) {
-            var camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
-            var sublevel = SableCharts.containing(chart.level(), chart.position());
-            var delta = SableCharts.toPlot(sublevel, SableCharts.toWorld(chart.level(), camera)).subtract(chart.sheetOrigin());
+        if (baseLevel > sampling) {
             double u = delta.dot(frame.right()), v = delta.dot(frame.down());
             double nearU = Math.clamp(u, 0, chart.paperWidth()), nearV = Math.clamp(v, 0, chart.paperHeight());
             int x = Math.clamp((int) Math.floor(page.minX() + nearU / localX), page.minX(), page.maxX() - 1);
@@ -57,7 +61,7 @@ final class MountedChartRenderer extends EntityRenderer<MountedChart> {
                 int sx = Math.floorDiv(x, section), sz = Math.floorDiv(z, section);
                 var detail = new MapDocument.Bounds((sx - 2) * section, (sz - 2) * section, (sx + 3) * section, (sz + 3) * section);
                 cells.intersection(detail).ifPresent(near ->
-                        drawTiles(chart, layout, frame, surface, ChartTile.fit(near, 25), pose, buffers, true, pins));
+                        drawTiles(chart, layout, frame, surface, ChartTile.atLevel(near, sampling), pose, buffers, true, pins));
             }
         }
         for (var pin : pins) {
@@ -95,6 +99,47 @@ final class MountedChartRenderer extends EntityRenderer<MountedChart> {
             drawMarks(out, pose, frame, surface, center, ChartMarkers.PLAYER, Math.toRadians(player.getYRot() + 180), 0.0028);
         }
         super.render(chart, rotation, partialTick, stack, buffers, light);
+    }
+
+    static boolean drawHeld(net.neoforged.neoforge.client.event.RenderHandEvent event, ArtworkNetwork.Held held) {
+        var player = Minecraft.getInstance().player;
+        if (player == null) return false;
+        var page = held.paper();
+        int w = page.maxX() - page.minX(), h = page.maxZ() - page.minZ();
+        int level = ChartTile.fit(page, 9).level();
+        while (level < ChartTile.MAX_LEVEL && Math.max(w, h) * 16L > (384L << level)) level++;
+        var window = ChartTile.atLevel(page, level);
+        var tiles = new java.util.LinkedHashMap<ChartTile, ClientChartArtwork.Texture>();
+        for (int z = window.top(); z <= window.bottom(); z++) for (int x = window.left(); x <= window.right(); x++) {
+            var tile = new ChartTile(x, z, level);
+            tiles.put(tile, ClientChartArtwork.get(held.id(), 0, tile, held.revision(), held.notes()));
+        }
+        if (tiles.containsValue(null)) return false;
+        boolean main = event.getHand() == net.minecraft.world.InteractionHand.MAIN_HAND;
+        int side = main == (player.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT) ? 1 : -1;
+        double scale = 0.52 / Math.max(w, h);
+        var frame = new Frame(new Vec3(scale, 0, 0), new Vec3(0, -scale, 0), new Vec3(0, 0, 1),
+                new Vec3(side * 0.38 - w * scale / 2, -0.31 + h * scale / 2 - event.getEquipProgress() * 0.6
+                        + Math.sin(event.getSwingProgress() * Math.PI) * 0.08, -0.95));
+        for (var entry : tiles.entrySet()) {
+            var tile = entry.getKey();
+            var b = tile.bounds().intersection(page).orElseThrow();
+            var out = event.getMultiBufferSource().getBuffer(RenderType.text(entry.getValue().location()));
+            patch(out, event.getPoseStack().last(), frame, b.minX() - page.minX(), b.minZ() - page.minZ(),
+                    b.maxX() - page.minX(), b.maxZ() - page.minZ(), texel(b.minX() - tile.minX(), tile.cells()),
+                    texel(b.minZ() - tile.minZ(), tile.cells()), texel(b.maxX() - tile.minX(), tile.cells()),
+                    texel(b.maxZ() - tile.minZ(), tile.cells()), 0, 0xFFFFFFFF);
+        }
+        var face = new Frame(frame.right(), frame.down(), frame.normal(), Vec3.ZERO);
+        double size = Math.max(ChartPinGraphics.VIEW_SCALE, 0.028 / scale);
+        for (var texture : tiles.values()) for (var pin : texture.pins()) {
+            var anchor = frame.point(pin.x() - page.minX(), pin.z() - page.minZ(), 0.001);
+            pinFace(event.getMultiBufferSource(), event.getPoseStack().last(), face, anchor, size, size,
+                    ChartPinGraphics.BASE, 0xFFFFFFFF);
+            pinFace(event.getMultiBufferSource(), event.getPoseStack().last(), face, anchor.add(0, 0, 0.001), size, size,
+                    ChartPinGraphics.HEAD, ChartArtwork.pigment(pin.color()));
+        }
+        return true;
     }
 
     private static void drawTiles(MountedChart chart, MountedChart.Artwork layout, Frame frame, MarkSurface surface,

@@ -68,11 +68,13 @@ final class ChartScreen extends Screen {
     private int joinNoticeExpires;
     private Component joinNotice;
     private boolean artworkReady;
-    private double zoom = 12;
+    private double zoom = 16;
+    private double lastGuiScale;
 
     ChartScreen(MapNetwork.Snapshot initial) {
         super(Component.translatable("screen.pirate_maps.chart"));
         id = initial.id();
+        ClientChartArtwork.forgetOpenShips(id);
         dimension = initial.dimension();
         openedAtBench = initial.bench();
         x = initial.centerX() + 0.5;
@@ -104,6 +106,10 @@ final class ChartScreen extends Screen {
 
     @Override
     protected void init() {
+        double guiScale = minecraft.getWindow().getGuiScale();
+        zoom = lastGuiScale == 0 ? 2.0 * ChartArtwork.PIXELS_PER_CELL / guiScale
+                : zoom * lastGuiScale / guiScale;
+        lastGuiScale = guiScale;
         var crewLabel = Component.translatable("screen.pirate_maps.crew");
         int crewWidth = Math.max(68, font.width(crewLabel) + 12);
         crewButton = addRenderableWidget(new ChartButton(width - FRAME - crewWidth, 6, crewWidth, crewLabel, button -> {
@@ -179,10 +185,8 @@ final class ChartScreen extends Screen {
         importButton.visible = editor && tool < 0 && operation < 0 && noteLabel == null;
         int sharingRight = crewButton.visible ? crewButton.getX() - 4 : width - FRAME;
         sharingButton.setX(sharingRight - sharingButton.getWidth());
-        gui.fillGradient(0, 0, width, height, 0xDF281B13, 0xF0150E0A);
-        gui.fill(FRAME - 4, HEADER - 4, width - FRAME + 4, height - HEADER + 4, 0xFF522B1C);
-        gui.renderOutline(FRAME - 3, HEADER - 3, width - FRAME * 2 + 6, height - HEADER * 2 + 6, 0xFF956745);
-        gui.fillGradient(FRAME, HEADER, width - FRAME, height - HEADER, 0xFF3D2921, 0xFF261B17);
+        gui.fillGradient(0, 0, width, height, 0xEE241A14, 0xF5140E0B);
+        drawBinding(gui);
         int controlsLeft = sharingButton.visible ? sharingButton.getX() : crewButton.visible ? crewButton.getX() : width - FRAME;
         if (tool < 0 && controlsLeft >= width / 2 + font.width(title) / 2 + 4) {
             gui.drawCenteredString(font, title, width / 2, 12, 0xFFF4D7A0);
@@ -194,9 +198,10 @@ final class ChartScreen extends Screen {
         int top = screenY(paper.minZ());
         int right = screenX(paper.maxX());
         int bottom = screenY(paper.maxZ());
+        gui.fill(left + 3, top + 3, right + 3, bottom + 3, 0x80120702);
         drawParchment(gui, left, top, right, bottom);
-        gui.renderOutline(left, top, right - left, bottom - top, PALE_INK);
         drawArtwork(gui, left, top, right, bottom);
+        gui.renderOutline(left, top, right - left, bottom - top, PALE_INK);
         drawShips(gui);
         for (var landmark : landmarks) if (landmark.icon().equals("death")) drawLandmark(gui, landmark);
         drawNotes(gui, mouseX, mouseY);
@@ -444,6 +449,9 @@ final class ChartScreen extends Screen {
             return;
         }
         var window = ChartTile.fit(visible, 64);
+        double screenPitch = zoom * minecraft.getWindow().getGuiScale();
+        while (window.level() < 4 && screenPitch * (1 << window.level()) < ChartArtwork.PIXELS_PER_CELL)
+            window = ChartTile.atLevel(visible, window.level() + 1);
         int section = ChartTile.cells(window.level()), size = ChartArtwork.SIZE;
         var pins = new ArrayList<ArtworkNetwork.Pin>();
         for (int sz = window.top(); sz <= window.bottom(); sz++) {
@@ -532,23 +540,46 @@ final class ChartScreen extends Screen {
         gui.pose().popPose();
     }
 
+    private void drawBinding(GuiGraphics gui) {
+        int w = width - FRAME * 2, h = height - HEADER * 2;
+        gui.fill(FRAME - 5, HEADER - 5, width - FRAME + 5, height - HEADER + 5, 0xFF26150F);
+        gui.renderOutline(FRAME - 4, HEADER - 4, w + 8, h + 8, 0xFFAA7341);
+        gui.renderOutline(FRAME - 3, HEADER - 3, w + 6, h + 6, 0xFF603820);
+        gui.renderOutline(FRAME - 1, HEADER - 1, w + 2, h + 2, 0xFF92613B);
+        gui.fillGradient(FRAME, HEADER, width - FRAME, height - HEADER, 0xFF493024, 0xFF281912);
+        for (int x : new int[]{FRAME - 4, width - FRAME + 3}) {
+            for (int y : new int[]{HEADER - 4, height - HEADER + 3}) {
+                int dx = x < width / 2 ? 1 : -1, dy = y < height / 2 ? 1 : -1;
+                gui.hLine(x, x + 12 * dx, y, 0xFFF3CE80);
+                gui.vLine(x, y, y + 12 * dy, 0xFFE0A954);
+                gui.fill(x - 1, y - 1, x + 2, y + 2, 0xFFB87C3D);
+                gui.fill(x, y, x + 1, y + 1, 0xFFFFE5A2);
+            }
+        }
+    }
+
     private void drawCompass(GuiGraphics gui) {
         if (width < 150 || height < 110) return;
         int px = width - FRAME - 22;
         int py = HEADER + 22;
         for (int dy = -16; dy <= 16; dy++) {
             int radius = (int) Math.sqrt(256 - dy * dy);
-            gui.fill(px - radius, py + dy, px + radius + 1, py + dy + 1, 0xDAF3D7A0);
-            gui.fill(px - radius, py + dy, px - radius + 1, py + dy + 1, PALE_INK);
-            gui.fill(px + radius, py + dy, px + radius + 1, py + dy + 1, PALE_INK);
+            gui.fill(px - radius, py + dy, px + radius + 1, py + dy + 1, 0xFFCA9150);
+            if (radius > 2 && Math.abs(dy) < 15)
+                gui.fill(px - radius + 2, py + dy, px + radius - 1, py + dy + 1, 0xFFF3D7A0);
+            gui.fill(px - radius, py + dy, px - radius + 1, py + dy + 1, INK);
+            gui.fill(px + radius, py + dy, px + radius + 1, py + dy + 1, INK);
         }
-        gui.hLine(px - 8, px + 8, py, PALE_INK);
+        gui.blit(ChartStampArt.motif(1), px - 11, py - 9, 22, 22, 0, 0, 16, 16, 16, 16);
+        py += 2;
+        gui.hLine(px - 11, px + 11, py, PALE_INK);
         for (int row = 0; row < 9; row++) {
             int span = row / 3;
             gui.fill(px - span, py - 8 + row, px + span + 1, py - 7 + row, 0xFF8C3B29);
             gui.fill(px - span, py + 8 - row, px + span + 1, py + 9 - row, INK);
         }
-        gui.drawString(font, "N", px - 3, py - 18, INK, false);
+        gui.fill(px - 1, py - 1, px + 2, py + 2, 0xFFF5C45D);
+        gui.drawString(font, "N", px - 3, py - 15, INK, false);
     }
 
     private void drawGrips(GuiGraphics gui) {
@@ -733,7 +764,14 @@ final class ChartScreen extends Screen {
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
         if (grip != null || noteLabel != null || !stroke.isEmpty()) return true;
         double previous = zoom;
-        zoom = Mth.clamp(zoom * Math.pow(1.18, vertical), Math.min(0.5, fitZoom()), 44);
+        double unit = ChartArtwork.PIXELS_PER_CELL / minecraft.getWindow().getGuiScale();
+        double factor = zoom / unit;
+        int turns = Math.clamp((int) Math.ceil(Math.abs(vertical) / 2), 1, 8);
+        for (int i = 0; i < turns && vertical != 0; i++) {
+            if (vertical > 0) factor = factor < 1 ? Math.scalb(1.0, Math.getExponent(factor) + 1) : Math.floor(factor) + 1;
+            else factor = factor <= 1 ? Math.scalb(1.0, Math.getExponent(Math.nextDown(factor))) : Math.ceil(factor) - 1;
+        }
+        zoom = Mth.clamp(factor * unit, Math.min(0.5, fitZoom()), Math.floor(44 / unit) * unit);
         x = Mth.clamp(x + (mouseX - width / 2.0) * (1 / previous - 1 / zoom), paper.minX(), paper.maxX());
         z = Mth.clamp(z + (mouseY - height / 2.0) * (1 / previous - 1 / zoom), paper.minZ(), paper.maxZ());
         return true;
@@ -833,8 +871,11 @@ final class ChartScreen extends Screen {
     private int screenX(double cell) { return (int) Math.round(width / 2.0 + (cell - x) * zoom); }
 
     private double fitZoom() {
-        return Math.min(Math.max(1, width - FRAME * 2 - 8) / (double) (paper.maxX() - paper.minX()),
+        double fit = Math.min(Math.max(1, width - FRAME * 2 - 8) / (double) (paper.maxX() - paper.minX()),
                 Math.max(1, height - HEADER * 2 - 8) / (double) (paper.maxZ() - paper.minZ()));
+        double unit = ChartArtwork.PIXELS_PER_CELL / minecraft.getWindow().getGuiScale();
+        if (fit >= unit) return Math.floor(fit / unit) * unit;
+        return Math.scalb(unit, Math.getExponent(fit / unit));
     }
     private int screenY(double cell) { return (int) Math.round(height / 2.0 + (cell - z) * zoom); }
     private static long key(int x, int z) { return (long) x << 32 | (z & 0xFFFFFFFFL); }

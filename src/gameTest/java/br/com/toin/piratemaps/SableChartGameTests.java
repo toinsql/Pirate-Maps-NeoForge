@@ -24,7 +24,7 @@ import org.joml.Quaterniond;
 @PrefixGameTestTemplate(false)
 public final class SableChartGameTests {
     @GameTest(template = "empty", templateNamespace = "pirate_maps_sable", timeoutTicks = 240)
-    public static void everyLoadedHullReachesBothChartViewsAcrossNetworkPages(GameTestHelper helper) throws Throwable {
+    public static void visibleFleetReachesBothChartViewsAcrossNetworkPages(GameTestHelper helper) throws Throwable {
         var level = helper.getLevel();
         var origin = helper.absolutePos(new BlockPos(0, 45, 0));
         var hulls = new ArrayList<Object>();
@@ -44,7 +44,8 @@ public final class SableChartGameTests {
             }
             int x = Math.floorDiv(origin.getX(), MapDocument.CELL_SIZE), z = Math.floorDiv(origin.getZ(), MapDocument.CELL_SIZE);
             var bounds = new MapDocument.Bounds(x - 1, z - 1, x + 4, z + 4);
-            var ships = SableCharts.visible(level, bounds).stream().filter(ship -> ship.name().startsWith(fleet)).toList();
+            var viewer = observer(level, origin.offset(9, 22, 6));
+            var ships = SableCharts.visible(viewer, bounds).stream().filter(ship -> ship.name().startsWith(fleet)).toList();
             helper.assertTrue(ships.size() == 70, "The scene includes every loaded hull in view; got " + ships.size());
             for (boolean mounted : new boolean[] {false, true}) {
                 var view = new ChartShipNetwork.View(UUID.randomUUID(), mounted);
@@ -66,7 +67,7 @@ public final class SableChartGameTests {
                 }
             }
             removeHull(level, hulls.removeLast(), "UNLOADED");
-            helper.assertTrue(SableCharts.visible(level, bounds).stream().filter(ship -> ship.name().startsWith(fleet)).count() == 69,
+            helper.assertTrue(SableCharts.visible(viewer, bounds).stream().filter(ship -> ship.name().startsWith(fleet)).count() == 69,
                     "Unloading one of the hulls removes it from the next scene");
             var rows = new TreeMap<Integer, TreeMap<Integer, Integer>>();
             for (int zSample = -20; zSample < 20; zSample++) {
@@ -188,11 +189,18 @@ public final class SableChartGameTests {
         int x = Math.floorDiv(start.getX(), MapDocument.CELL_SIZE);
         int z = Math.floorDiv(start.getZ(), MapDocument.CELL_SIZE);
         var view = new MapDocument.Bounds(x - 10, z - 10, x + 11, z + 11);
-        var before = SableCharts.visible(level, view);
+        var viewer = observer(level, start.above(6));
+        var before = SableCharts.visible(viewer, view);
         helper.assertTrue(before.size() == 1, "The map sees one loaded hull in world coordinates, got " + before.size()
                 + " with bounds " + sublevel.getMethod("boundingBox").invoke(hull));
         helper.assertTrue(before.getFirst().runs().stream().mapToInt(run -> run.width() * run.depth()).sum() == 3,
                 "The silhouette keeps the missing corner of the L shape");
+        viewer.setXRot(-90);
+        helper.assertTrue(SableCharts.visible(viewer, view).isEmpty(), "Looking away hides the hull");
+        viewer.setXRot(90);
+        for (var pos : deck) level.setBlockAndUpdate(pos.above(3), Blocks.STONE.defaultBlockState());
+        helper.assertTrue(SableCharts.visible(viewer, view).isEmpty(), "A solid roof hides the hull");
+        for (var pos : deck) level.removeBlock(pos.above(3), false);
         var anchor = BlockPos.containing(SableCharts.toPlot(hull, Vec3.atCenterOf(start)));
         chart.tick();
         helper.assertTrue(chart.isAlive() && chart.surface().anchor().equals(anchor) && SableCharts.containing(level, anchor) == hull,
@@ -200,7 +208,7 @@ public final class SableChartGameTests {
         Vec3 worldBefore = SableCharts.toWorld(level, chart.position());
         rot.rotateY(Math.PI / 2);
         sublevel.getMethod("updateBoundingBox").invoke(hull);
-        var after = SableCharts.visible(level, view);
+        var after = SableCharts.visible(viewer, view);
         helper.assertTrue(after.size() == 1 && Math.abs(after.getFirst().xz() - before.getFirst().xz()) > 0.5,
                 "A rotation changes the projected axes without rescanning the entire plot");
         helper.assertTrue(worldBefore.distanceToSqr(SableCharts.toWorld(level, chart.position())) > 0.1,
@@ -212,8 +220,17 @@ public final class SableChartGameTests {
         helper.assertTrue(SableCharts.toPlot(hull, SableCharts.toWorld(level, point)).distanceToSqr(point) < 1e-7,
                 "Clicks convert between world and ship positions");
         removeHull(level, hull, "UNLOADED");
-        helper.assertTrue(SableCharts.visible(level, view).isEmpty(), "An unloaded sublevel stops appearing immediately");
+        helper.assertTrue(SableCharts.visible(viewer, view).isEmpty(), "An unloaded sublevel stops appearing immediately");
         helper.succeed();
+    }
+
+    private static net.minecraft.server.level.ServerPlayer observer(ServerLevel level, BlockPos pos) {
+        var player = new net.minecraft.server.level.ServerPlayer(level.getServer(), level,
+                new com.mojang.authlib.GameProfile(UUID.randomUUID(), "Navigator"),
+                net.minecraft.server.level.ClientInformation.createDefault());
+        player.setPos(Vec3.atCenterOf(pos));
+        player.setXRot(90);
+        return player;
     }
 
     private static MountedChart reloadChart(ServerLevel level, MountedChart chart) {

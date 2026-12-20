@@ -136,6 +136,13 @@ public final class PirateMaps {
 
     private static void survey(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer player) || player.tickCount % 10 != 0 || player.isSpectator()) return;
+        for (var stack : player.getHandSlots()) {
+            var id = mapId(stack);
+            if (id == null) continue;
+            var held = MapLibrary.in(player.serverLevel()).get(id);
+            if (held != null) net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player,
+                    new ArtworkNetwork.Held(id, held.paper, held.revision, held.notes.revision));
+        }
         ItemStack chart = selectedChart(player);
         if (chart.isEmpty()) return;
         ServerLevel level = player.serverLevel();

@@ -85,7 +85,7 @@ final class ChartVisualTest {
 
     private static void drive(Minecraft client, MinecraftServer server) {
         boolean waitingForScreen = ticks == 87 || ticks == 281 || ticks == 494 || ticks == 624;
-        boolean waitingForArtwork = ticks == 99 || ticks == 314 || ticks == 329 || ticks == 509 || ticks == 549 || ticks == 589
+        boolean waitingForArtwork = ticks == 99 || ticks == 111 || ticks == 120 || ticks == 124 || ticks == 314 || ticks == 329 || ticks == 509 || ticks == 549 || ticks == 589
                 || ticks == 664 || ticks == 714;
         if (waitingForScreen || waitingForArtwork) {
             if (!(client.screen instanceof ChartScreen screen) || (waitingForArtwork && !screen.artworkReady())) {
@@ -100,6 +100,7 @@ final class ChartVisualTest {
             UUID id = client.player.getUUID();
             fixture = server.submit(() -> prepare(server.getPlayerList().getPlayer(id)));
         }
+        if (ticks == 63) screenshot(client, "00-carta-na-mao.png");
         if (ticks == 65) {
             fixture.join();
             PacketDistributor.sendToServer(new MapNetwork.OpenHeld());
@@ -113,6 +114,17 @@ final class ChartVisualTest {
             }
             screenshot(client, "01-carta.png");
             chart.mouseScrolled(chart.width / 2.0, chart.height / 2.0, 0, 4);
+            chart.mouseDragged(chart.width / 2.0, chart.height / 2.0, 2, 188, 32);
+        }
+        if (ticks == 112) {
+            var chart = chart(client);
+            screenshot(client, "01b-relevo.png");
+            chart.mouseDragged(chart.width / 2.0, chart.height / 2.0, 2, -364, -48);
+        }
+        if (ticks == 121) {
+            var chart = chart(client);
+            screenshot(client, "01c-litoral.png");
+            chart.mouseDragged(chart.width / 2.0, chart.height / 2.0, 2, 176, 16);
             chart.mouseClicked(44, 12, 0);
         }
         if (ticks == 125) {
@@ -367,16 +379,26 @@ final class ChartVisualTest {
         }
         client.getToasts().clear();
         screenshot(client, "17-escala-" + layout.width() + "x" + layout.height() + ".png");
-        long textures = SCALE_TILES.stream().filter(tile ->
+        var loaded = SCALE_TILES.stream().filter(tile ->
                 client.getTextureManager().getTexture(ClientChartArtwork.location(scaleFixture.chart(), tile), null)
-                        instanceof net.minecraft.client.renderer.texture.DynamicTexture).count();
+                        instanceof net.minecraft.client.renderer.texture.DynamicTexture).toList();
+        int textures = loaded.size();
         if (textures == 0 || scaleTraffic == 0) throw new IllegalStateException("The chart profile captured no art or payload");
-        long rgbaBytes = textures * ChartArtwork.SIZE * ChartArtwork.SIZE * Integer.BYTES;
+        long rgbaBytes = loaded.stream()
+                .mapToLong(tile -> (long) ChartArtwork.textureSize(tile.level()) * ChartArtwork.textureSize(tile.level()) * Integer.BYTES).sum();
         LogUtils.getLogger().info("Pirate Maps scale {}x{}: full art visible in {} ms, {} FPS, chart NBT {} bytes compressed, "
                         + "{} chart payload bytes before transport compression, {} resident textures ({} bytes per RGBA copy)",
                 layout.width(), layout.height(), (System.nanoTime() - openedAt) / 1_000_000, client.getFps(),
                 scaleFixture.savedBytes(), scaleTraffic, textures, rgbaBytes);
         chart(client).onClose();
+        // The large synthetic scale sheets belong to this run only. Serializing
+        // all seven on every shutdown exhausted the visual test world's heap.
+        UUID synthetic = scaleFixture.chart();
+        server.submit(() -> {
+            var library = MapLibrary.in(server.overworld());
+            var sheet = library.get(synthetic);
+            if (sheet != null) library.consume(sheet);
+        }).join();
         scaleFixture = null;
         scaleTick = 0;
         layoutIndex++;
@@ -643,11 +665,17 @@ final class ChartVisualTest {
                     symbol = TerrainBiomes.symbol(crags.orElseThrow(), false);
                     biome = cragKey.location().toString();
                 }
+                if (coast < 0.92 && ellipse(x - 13, z - 6, 4, 2) < 1) {
+                    symbol = "swamp";
+                    biome = "minecraft:swamp";
+                }
                 if (coast < 0.92 && bayou.isPresent() && ellipse(x + 14, z - 3, 5, 2.8) < 1) {
                     symbol = TerrainBiomes.symbol(bayou.orElseThrow(), false);
                     biome = bayouKey.location().toString();
                 }
-                map.terrain.put(new MapDocument.Cell(cx + x, cz + z, MapDocument.SURFACE), new MapDocument.Terrain(biome, symbol, 64));
+                map.terrain.put(new MapDocument.Cell(cx + x, cz + z, MapDocument.SURFACE), new MapDocument.Terrain(biome, symbol,
+                        ridge && symbol.equals("mountain") ? 94 + (int) (69 * Math.max(0, 1 - ellipse(x + 15, z + 2, 7, 4.5))
+                                + 9 * Math.sin(x * 0.83 + z)) : 64));
             }
         }
         isolated(map, cx - 30, cz + 12, "forest", "minecraft:taiga");

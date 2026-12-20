@@ -23,6 +23,15 @@ import org.lwjgl.glfw.GLFW;
 
 @EventBusSubscriber(modid = PirateMaps.ID, value = Dist.CLIENT)
 final class ChartClient {
+    private static final java.util.Map<java.util.UUID, ArtworkNetwork.Held> HELD = new java.util.HashMap<>();
+
+    @SubscribeEvent
+    static void renderHand(net.neoforged.neoforge.client.event.RenderHandEvent event) {
+        var held = HELD.get(PirateMaps.mapId(event.getItemStack()));
+        if (held != null && Minecraft.getInstance().screen == null && MountedChartRenderer.drawHeld(event, held))
+            event.setCanceled(true);
+    }
+
     private static final KeyMapping OPEN = new KeyMapping("key.pirate_maps.open", InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_M, "key.categories.pirate_maps");
     private static final KeyMapping PRIVACY = new KeyMapping("key.pirate_maps.privacy", InputConstants.Type.KEYSYM,
@@ -68,6 +77,7 @@ final class ChartClient {
             MapNetwork.receiveJoinStatus = packet -> {
                 if (Minecraft.getInstance().screen instanceof ChartScreen chart) chart.showJoinResult(packet);
             };
+            ArtworkNetwork.receiveHeld = held -> HELD.put(held.id(), held);
             ArtworkNetwork.receive = ClientChartArtwork::receive;
             ChartWaypoints.receive = reply -> {
                 if (Minecraft.getInstance().screen instanceof ChartWaypointScreen screen) screen.update(reply);
@@ -100,6 +110,9 @@ final class ChartClient {
     @SubscribeEvent
     static void tick(ClientTickEvent.Post event) {
         Minecraft client = Minecraft.getInstance();
+        if (client.player == null) HELD.clear();
+        else if (!HELD.isEmpty()) HELD.keySet().removeIf(id -> !id.equals(PirateMaps.mapId(client.player.getMainHandItem()))
+                && !id.equals(PirateMaps.mapId(client.player.getOffhandItem())));
         ClientChartArtwork.tick(client);
         while (PRIVACY.consumeClick()) {
             if (client.screen == null && client.player != null) {

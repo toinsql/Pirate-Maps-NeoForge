@@ -3,3 +3,5 @@
 /run/
 /.idea/
 *.iml
+/.mqdk-work/
+hs_err_pid*.log

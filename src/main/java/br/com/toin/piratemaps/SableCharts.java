@@ -16,6 +16,9 @@ import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Position;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -107,7 +110,8 @@ public final class SableCharts {
         }
     }
 
-    static List<Silhouette> visible(ServerLevel level, MapDocument.Bounds view) {
+    static List<Silhouette> visible(ServerPlayer viewer, MapDocument.Bounds view) {
+        ServerLevel level = viewer.serverLevel();
         Api handle = api();
         if (handle == null) return List.of();
         var output = new ArrayList<Silhouette>();
@@ -134,6 +138,7 @@ public final class SableCharts {
                 var x = transform(handle, pose, base.add(1, 0, 0)).subtract(origin);
                 var y = transform(handle, pose, base.add(0, 1, 0)).subtract(origin);
                 var z = transform(handle, pose, base.add(0, 0, 1)).subtract(origin);
+                if (!inSight(viewer, sublevel, footprint.runs, origin, x, y, z)) continue;
                 String name = (String) handle.name.invoke(sublevel);
                 if (name == null) name = "";
                 if (name.length() > 64) name = name.substring(0, 64);
@@ -144,6 +149,29 @@ public final class SableCharts {
             reportFailure(handle, failure);
         }
         return output;
+    }
+
+    // A map's zoom is independent of sight. Probe the actual deck, never empty space in its bounding box.
+    private static boolean inSight(ServerPlayer viewer, Object hull, List<Run> runs, Vec3 origin, Vec3 x, Vec3 y, Vec3 z) {
+        var level = viewer.serverLevel();
+        var eye = toWorld(level, viewer.getEyePosition());
+        var look = viewer.getLookAngle();
+        int probes = Math.min(12, runs.size());
+        for (int index = 0; index < probes; index++) {
+            Run run = runs.get(probes == 1 ? 0 : index * (runs.size() - 1) / (probes - 1));
+            Vec3 row = origin.add(y.scale(run.y - 0.5)).add(z.scale(run.z + run.depth * 0.5));
+            int points = Math.min(3, run.width);
+            for (int i = 0; i < points; i++) {
+                int column = points == 1 ? 0 : i * (run.width - 1) / (points - 1);
+                Vec3 target = row.add(x.scale(run.x + column + 0.5));
+                Vec3 delta = target.subtract(eye);
+                double distance = delta.lengthSqr();
+                if (distance > 96 * 96 || look.dot(delta) < Math.sqrt(distance) * Math.cos(Math.toRadians(45))) continue;
+                var hit = level.clip(new ClipContext(eye, target, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, viewer));
+                if (hit.getType() == HitResult.Type.BLOCK && containing(level, hit.getBlockPos()) == hull) return true;
+            }
+        }
+        return false;
     }
 
     private static boolean intersects(Api api, Object bounds, MapDocument.Bounds view) throws ReflectiveOperationException {

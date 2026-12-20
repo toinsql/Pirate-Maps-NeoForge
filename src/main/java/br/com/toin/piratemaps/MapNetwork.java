@@ -31,7 +31,7 @@ final class MapNetwork {
     private static final java.util.Map<ServerPlayer, NoteWindow> NOTE_WINDOWS = new java.util.WeakHashMap<>();
 
     static void register(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("16");
+        var registrar = event.registrar("17");
         ArtworkNetwork.register(registrar);
         ChartOverlayNetwork.register(registrar);
         ChartShipNetwork.register(registrar);

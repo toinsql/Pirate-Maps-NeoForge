@@ -54,7 +54,7 @@ final class ChartNotes {
     }
 
     private static Font loadLettering() {
-        try (var stream = ChartNotes.class.getResourceAsStream("/assets/pirate_maps/letters/PirataOne-Regular.ttf")) {
+        try (var stream = ChartNotes.class.getResourceAsStream("/assets/pirate_maps/letters/pirata_one_regular.ttf")) {
             if (stream != null) return Font.createFont(Font.TRUETYPE_FONT, stream).deriveFont(14F);
         } catch (FontFormatException | IOException exception) {
             com.mojang.logging.LogUtils.getLogger().warn("Could not load chart lettering", exception);

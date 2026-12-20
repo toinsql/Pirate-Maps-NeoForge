@@ -4,12 +4,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
@@ -24,9 +21,8 @@ final class ChartShipNetwork {
     }
 
     static void send(ServerPlayer player, MapDocument map, MapDocument.Bounds view, boolean mounted) {
-        var dimension = ResourceLocation.tryParse(map.dimension);
-        var world = dimension == null ? null : player.serverLevel().getServer().getLevel(ResourceKey.create(Registries.DIMENSION, dimension));
-        var ships = world != null && view != null ? SableCharts.visible(world, view) : List.<SableCharts.Silhouette>of();
+        var ships = view != null && PirateMaps.dimension(player.serverLevel()).equals(map.dimension)
+                ? SableCharts.visible(player, view) : List.<SableCharts.Silhouette>of();
         sendPages(new View(map.id, mounted), ships, page -> PacketDistributor.sendToPlayer(player, page));
     }
 

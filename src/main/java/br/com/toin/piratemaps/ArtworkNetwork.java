@@ -16,7 +16,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 final class ArtworkNetwork {
-    private static final int MAX_IMAGE_BYTES = 300_000;
+    private static final int MAX_IMAGE_BYTES = 800_000;
     private static final int MAX_PINS = 8192;
     private static final String LAST_TICK = "pirate_maps_artwork_tick";
     private static final String REQUESTS = "pirate_maps_artwork_requests";
@@ -26,7 +26,22 @@ final class ArtworkNetwork {
     private static final WeakHashMap<MinecraftServer, LinkedHashMap<Section, Raster>> TEXTURES = new WeakHashMap<>();
     static Consumer<Picture> receive = packet -> {};
 
+    static Consumer<Held> receiveHeld = packet -> {};
+
+    record Held(UUID id, MapDocument.Bounds paper, long revision, long notes) implements CustomPacketPayload {
+        static final Type<Held> TYPE = new Type<>(PirateMaps.key("held_chart"));
+        static final StreamCodec<FriendlyByteBuf, Held> CODEC = StreamCodec.of((buf, packet) -> {
+            buf.writeUUID(packet.id);
+            buf.writeInt(packet.paper.minX()).writeInt(packet.paper.minZ());
+            buf.writeInt(packet.paper.maxX()).writeInt(packet.paper.maxZ());
+            buf.writeLong(packet.revision).writeLong(packet.notes);
+        }, buf -> new Held(buf.readUUID(), new MapDocument.Bounds(buf.readInt(), buf.readInt(), buf.readInt(),
+                buf.readInt()), buf.readLong(), buf.readLong()));
+        @Override public Type<Held> type() { return TYPE; }
+    }
+
     static void register(PayloadRegistrar registrar) {
+        registrar.playToClient(Held.TYPE, Held.CODEC, (held, context) -> context.enqueueWork(() -> receiveHeld.accept(held)));
         registrar.playToServer(Request.TYPE, Request.CODEC, (request, context) -> context.enqueueWork(() -> {
             if (context.player() instanceof ServerPlayer player) send(player, request);
         }));
