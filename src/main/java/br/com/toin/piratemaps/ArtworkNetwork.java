@@ -28,15 +28,16 @@ final class ArtworkNetwork {
 
     static Consumer<Held> receiveHeld = packet -> {};
 
-    record Held(UUID id, MapDocument.Bounds paper, long revision, long notes) implements CustomPacketPayload {
+    record Held(UUID id, MapDocument.Bounds paper, long revision, long notes, String dimension) implements CustomPacketPayload {
         static final Type<Held> TYPE = new Type<>(PirateMaps.key("held_chart"));
         static final StreamCodec<FriendlyByteBuf, Held> CODEC = StreamCodec.of((buf, packet) -> {
             buf.writeUUID(packet.id);
             buf.writeInt(packet.paper.minX()).writeInt(packet.paper.minZ());
             buf.writeInt(packet.paper.maxX()).writeInt(packet.paper.maxZ());
             buf.writeLong(packet.revision).writeLong(packet.notes);
+            buf.writeUtf(packet.dimension);
         }, buf -> new Held(buf.readUUID(), new MapDocument.Bounds(buf.readInt(), buf.readInt(), buf.readInt(),
-                buf.readInt()), buf.readLong(), buf.readLong()));
+                buf.readInt()), buf.readLong(), buf.readLong(), buf.readUtf()));
         @Override public Type<Held> type() { return TYPE; }
     }
 

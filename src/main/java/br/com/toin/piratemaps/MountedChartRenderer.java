@@ -208,14 +208,35 @@ final class MountedChartRenderer extends EntityRenderer<MountedChart> {
                     texel(b.maxZ() - tile.minZ(), tile.cells()), 0, 0xFFFFFFFF);
         }
         parchment(sheet, w, h, new ChartMountPart(0, 0, w, h), stack.last(), event.getMultiBufferSource());
-        var face = new Frame(frame.right(), frame.down(), frame.normal(), Vec3.ZERO);
-        double size = Math.max(ChartPinGraphics.VIEW_SCALE, 0.028 / scale);
+        // Scale the icons independently of the sheet aspect ratio, keeping the tip on the ink.
+        var face = new Frame(frame.right().normalize(), frame.down().normalize(), frame.normal(), Vec3.ZERO);
+        double size = Math.clamp(scale * ChartPinGraphics.VIEW_SCALE, both ? 0.061 : 0.046, both ? 0.082 : 0.059);
         for (var texture : tiles.values()) if (texture != null) for (var pin : texture.pins()) {
             var anchor = frame.point(pin.x() - page.minX(), pin.z() - page.minZ(), 0.001);
             pinFace(event.getMultiBufferSource(), event.getPoseStack().last(), face, anchor, size, size,
                     ChartPinGraphics.BASE, 0xFFFFFFFF);
             pinFace(event.getMultiBufferSource(), event.getPoseStack().last(), face, anchor.add(0, 0, 0.001), size, size,
                     ChartPinGraphics.HEAD, ChartArtwork.pigment(pin.color()));
+        }
+        if (held.dimension().equals(PirateMaps.dimension(player.level()))) {
+            var world = SableCharts.toWorld(player.level(), player.getPosition(event.getPartialTick()));
+            double unit = both ? 0.0046 : 0.0036;
+            double padX = Math.min(w * 0.5, 5.2 * unit / frame.right().length());
+            double padZ = Math.min(h * 0.5, 5.2 * unit / frame.down().length());
+            double x = Math.clamp(world.x / MapDocument.CELL_SIZE - page.minX(), padX, w - padX);
+            double z = Math.clamp(world.z / MapDocument.CELL_SIZE - page.minZ(), padZ, h - padZ);
+            var anchor = frame.point(x, z, 0.003);
+            stack.pushPose();
+            stack.translate(anchor.x, anchor.y, anchor.z);
+            stack.mulPose(Axis.ZP.rotationDegrees(-player.getViewYRot(event.getPartialTick()) - 180));
+            var out = event.getMultiBufferSource().getBuffer(RenderType.debugQuads());
+            for (var mark : ChartMarkers.PLAYER) {
+                double l = mark.left() * unit, r = mark.right() * unit;
+                double t = mark.top() * unit, b = mark.bottom() * unit;
+                solid(out, stack.last(), face, List.of(new Point(l,t), new Point(l,b),
+                        new Point(r,b), new Point(r,t)), 0, mark.color());
+            }
+            stack.popPose();
         }
         stack.popPose();
         return true;

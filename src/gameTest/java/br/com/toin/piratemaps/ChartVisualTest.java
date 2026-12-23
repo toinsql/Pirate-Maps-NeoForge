@@ -111,7 +111,10 @@ final class ChartVisualTest {
             fixture = server.submit(() -> prepare(server.getPlayerList().getPlayer(id)));
         }
         if (ticks == 60) screenshot(client, "00-carta-na-mao.png");
-        if (ticks == 61) client.player.setXRot(30);
+        if (ticks == 61) {
+            client.player.setXRot(30);
+            client.player.setYRot(90);
+        }
         if (ticks == 64) screenshot(client, "00b-carta-inclinada.png");
         if (ticks == 65) {
             client.player.setYRot(180);

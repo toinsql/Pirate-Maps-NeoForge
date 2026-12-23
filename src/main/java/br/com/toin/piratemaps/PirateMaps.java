@@ -134,15 +134,27 @@ public final class PirateMaps {
         return level.dimension().location().toString();
     }
 
+    private static final java.util.Map<ServerPlayer, ArtworkNetwork.Held[]> LAST_HELD = new java.util.WeakHashMap<>();
+
     private static void survey(PlayerTickEvent.Post event) {
-        if (!(event.getEntity() instanceof ServerPlayer player) || player.tickCount % 10 != 0 || player.isSpectator()) return;
+        if (!(event.getEntity() instanceof ServerPlayer player) || player.isSpectator()) return;
+        var previous = LAST_HELD.computeIfAbsent(player, ignored -> new ArtworkNetwork.Held[2]);
+        int slot = -1;
         for (var stack : player.getHandSlots()) {
+            ++slot;
             var id = mapId(stack);
-            if (id == null) continue;
-            var held = MapLibrary.in(player.serverLevel()).get(id);
-            if (held != null) net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player,
-                    new ArtworkNetwork.Held(id, held.paper, held.revision, held.notes.revision));
+            var held = id == null ? null : MapLibrary.in(player.serverLevel()).get(id);
+            if (held == null) {
+                previous[slot] = null;
+                continue;
+            }
+            var last = previous[slot];
+            if (last == null || !last.id().equals(id) || last.notes() != held.notes.revision || player.tickCount % 10 == 0) {
+                previous[slot] = new ArtworkNetwork.Held(id, held.paper, held.revision, held.notes.revision, held.dimension);
+                net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player, previous[slot]);
+            }
         }
+        if (player.tickCount % 10 != 0) return;
         ItemStack chart = selectedChart(player);
         if (chart.isEmpty()) return;
         ServerLevel level = player.serverLevel();

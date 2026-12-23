@@ -126,6 +126,7 @@ final class ClientChartArtwork {
         var section = new Section(packet.id(), tile);
         Texture newer = READY.get(section);
         if (newer != null && (newer.revision() > packet.revision() || newer.notes() > packet.notes())) return;
+        SENT_AT.remove(section);
         if (packet.image().length == 0) {
             if (newer != null && newer.raster() == packet.raster()) {
                 READY.put(section, new Texture(newer.location(), packet.revision(), packet.notes(), packet.raster(),
