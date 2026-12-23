@@ -4,7 +4,7 @@ Mod de cartografia para Minecraft Java 1.21.1 com NeoForge 21.1.248 e Java 21. [
 
 Para jogar, coloque `pirate_maps-1.1.11.jar` na pasta `mods` da instância, substituindo qualquer versão anterior do Pirate Maps. Em multijogador, instale a mesma versão no servidor e nos clientes. Sable, Create Aeronautics, Corpse e Open Parties and Claims são integrações opcionais.
 
-[Baixar a versão 1.1.10](https://github.com/toinsql/Pirate-Maps-NeoForge/releases/tag/v1.1.10) · [Ver o litoral](docs/litoral.png)
+[Baixar a versão 1.1.11](https://github.com/toinsql/Pirate-Maps-NeoForge/releases/tag/v1.1.11) · [Ver o litoral](docs/litoral.png)
 
 [Ver os seis ícones em duas escalas](docs/icones.png)
 
