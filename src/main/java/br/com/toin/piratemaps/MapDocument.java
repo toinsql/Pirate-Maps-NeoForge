@@ -175,7 +175,9 @@ final class MapDocument {
         }
     }
 
-    record Terrain(String biome, String symbol, int elevation) {}
+    record Terrain(String biome, String symbol, int elevation, String trees) {
+        Terrain(String biome, String symbol, int elevation) { this(biome, symbol, elevation, ""); }
+    }
     record Landmark(String icon, String type, int x, int z, int layer) {}
 
     record Bounds(int minX, int minZ, int maxX, int maxZ) {

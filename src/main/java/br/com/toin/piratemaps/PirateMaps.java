@@ -200,7 +200,7 @@ public final class PirateMaps {
         if (fluid.is(FluidTags.WATER) || level.getFluidState(position).is(FluidTags.WATER)) return new MapDocument.Terrain(key, "water", ground.getY());
         if (fluid.is(FluidTags.LAVA)) return new MapDocument.Terrain(key, "lava", ground.getY());
         String symbol = TerrainBiomes.symbol(biome, !level.dimensionType().hasCeiling() && surfaceY > level.getSeaLevel() + 68);
-        return new MapDocument.Terrain(key, symbol, ground.getY());
+        return new MapDocument.Terrain(key, symbol, ground.getY(), CanopySurvey.survey(level, position));
     }
 
     private static final class ChartItem extends Item {

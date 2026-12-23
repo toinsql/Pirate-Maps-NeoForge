@@ -119,7 +119,7 @@ final class MapLibrary extends SavedData {
         for (Tag row : rows) {
             CompoundTag tag = (CompoundTag) row;
             var position = new MapDocument.Cell(tag.getInt("x"), tag.getInt("z"), tag.getInt("layer"));
-            output.put(position, new MapDocument.Terrain(tag.getString("biome"), tag.getString("symbol"), tag.getInt("elevation")));
+            output.put(position, new MapDocument.Terrain(tag.getString("biome"), tag.getString("symbol"), tag.getInt("elevation"), tag.getString("trees")));
         }
     }
 
@@ -203,6 +203,7 @@ final class MapLibrary extends SavedData {
             tag.putString("biome", terrain.biome());
             tag.putString("symbol", terrain.symbol());
             tag.putInt("elevation", terrain.elevation());
+            if (!terrain.trees().isEmpty()) tag.putString("trees", terrain.trees());
             list.add(tag);
         });
         return list;

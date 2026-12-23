@@ -42,8 +42,8 @@ class ChartArtworkTest {
             String name = names.iterator().next();
             try (var stream = getClass().getResourceAsStream("/assets/pirate_maps/textures/gui/ink/" + name + ".png")) {
                 var art = ImageIO.read(stream);
-                assertEquals(biome.equals("taiga") ? 11 : biome.equals("jungle") ? 10 : 9, art.getHeight());
-                assertEquals(biome.equals("jungle") ? 10 : 9, art.getWidth());
+                assertEquals(biome.equals("forest") ? 9 : 11, art.getHeight());
+                assertEquals(biome.equals("jungle") ? 11 : 9, art.getWidth());
             }
         }
     }

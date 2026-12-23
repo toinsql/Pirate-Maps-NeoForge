@@ -657,9 +657,10 @@ final class ChartVisualTest {
                 String biome = switch (symbol) {
                     case "water" -> "minecraft:ocean";
                     case "sand" -> "minecraft:beach";
-                    case "forest" -> x > 3 ? "minecraft:jungle" : z < -3 ? "minecraft:taiga" : "minecraft:forest";
+                    case "forest" -> x > 3 ? (z < 1 ? "biomeswevegone:jacaranda_jungle" : "minecraft:jungle")
+                            : z < -3 ? "minecraft:taiga" : z < 0 ? "minecraft:birch_forest" : "minecraft:dark_forest";
                     case "mountain" -> "minecraft:jagged_peaks";
-                    default -> "minecraft:plains";
+                    default -> x > 3 ? "minecraft:savanna" : "minecraft:plains";
                 };
                 if (coast < 0.7 && crags.isPresent() && ellipse(x - 15, z + 4, 4, 3) < 1) {
                     symbol = TerrainBiomes.symbol(crags.orElseThrow(), false);
@@ -667,7 +668,7 @@ final class ChartVisualTest {
                 }
                 if (coast < 0.92 && ellipse(x - 13, z - 6, 4, 2) < 1) {
                     symbol = "swamp";
-                    biome = "minecraft:swamp";
+                    biome = "minecraft:mangrove_swamp";
                 }
                 if (coast < 0.92 && bayou.isPresent() && ellipse(x + 14, z - 3, 5, 2.8) < 1) {
                     symbol = TerrainBiomes.symbol(bayou.orElseThrow(), false);

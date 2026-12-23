@@ -9,10 +9,8 @@ final class ChartInk {
         int seed = hash(x, z);
         int cx = left + pitch / 2, cy = top + pitch / 2;
         int sides = Integer.bitCount(mask & (NORTH | WEST | SOUTH | EAST));
-        int density = Integer.bitCount(mask);
         String kind = cell.symbol();
         boolean sea = kind.equals("water");
-        boolean ridge = kind.equals("mountain") || kind.equals("jungle_ridge");
         boolean woods = kind.equals("forest") || kind.equals("taiga") || kind.equals("jungle");
         if (pitch <= 4) {
             if (pitch == 4 && (seed & 3) != 0) {
@@ -33,51 +31,49 @@ final class ChartInk {
                     if ((wave & 7) != 0) out.sprite("atlas/wave" + ((wave >>> 5) & 1), left + u, top + v);
                 }
             }
-        } else if (ridge && !kind.equals("jungle_ridge")) {
-            return; // Scree is part of the terrain, below cliff edges.
-        } else if (woods || ridge || kind.equals("swamp")) {
-            String biome = cell.biome();
-            String group = kind.equals("swamp") ? "reed"
-                    : ridge || kind.equals("jungle") || biome.contains("jungle") ? "palm"
-                    : kind.equals("taiga") || biome.contains("taiga") || biome.contains("spruce") || biome.contains("pine")
-                    ? "pine" : "oak";
-            vegetation(out, group, x, z, left, top, pitch, mask, seed);
-        } else if (kind.equals("lava")) {
+            return;
+        }
+        if (kind.equals("lava")) {
             out.fill(cx - 2, cy, cx + 2, cy + 1, INK);
             out.fill(cx, cy + 1, cx + 3, cy + 2, LIGHT);
-        } else if (kind.equals("sand")) {
             return;
-        } else if ((seed & 7) == 0 && density >= 4) {
-            out.sprite("atlas/oak2", cx + Math.floorMod(seed >>> 6, 5) - 2,
-                    cy + Math.floorMod(seed >>> 14, 5) - 2);
-        } else if (pitch == 16 && (seed & 15) == 4) {
+        }
+        String profile = ChartTrees.profile(cell);
+        String[] species = ChartTrees.species(cell, profile);
+        boolean observed = !cell.trees().isEmpty();
+        boolean dense = profile.startsWith("dense.") || (observed && woods);
+        if (species.length > 0 && dense) {
+            vegetation(out, species, x, z, left, top, pitch, mask, seed);
+        } else if (species.length > 0 && (observed || (seed & 7) == 0)) {
+            out.sprite(ChartTrees.sprite(species[Math.floorMod(seed, species.length)]),
+                    cx + Math.floorMod(seed >>> 6, 5) - 2, cy + Math.floorMod(seed >>> 14, 5) - 2);
+        } else if (kind.equals("swamp")) {
+            vegetation(out, new String[]{"reed"}, x, z, left, top, pitch, mask, seed);
+        } else if (kind.equals("plain") && pitch == 16 && (seed & 15) == 4) {
             out.sprite("atlas/shrub", cx, cy);
         }
     }
 
-    private static void vegetation(Canvas out, String group, int x, int z, int left, int top,
+    private static void vegetation(Canvas out, String[] species, int x, int z, int left, int top,
                                    int pitch, int mask, int seed) {
-        String name = switch (group) {
-            case "oak" -> "atlas/oak2";
-            case "pine" -> "atlas/pine2";
-            case "palm" -> "atlas/palm3";
-            default -> "atlas/reed1";
-        };
-        boolean reeds = group.equals("reed");
-        boolean[] points = Canopy.pattern(name);
+        String name = ChartTrees.sprite(species[0]);
+        boolean reeds = species[0].equals("reed");
+        var points = Canopy.pattern(name);
         int count = 0;
         for (int v = 0; v < pitch; v++) {
             int wz = z * pitch + v;
             for (int u = 0; u < pitch; u++) {
                 int wx = x * pitch + u;
-                if (!points[Canopy.index(wx, wz)]) continue;
+                if (!points.get(Canopy.index(wx, wz))) continue;
                 int h = hash(wx, wz);
                 if (reeds && (h & 3) == 0) continue;
                 int corner = (v < pitch / 2 ? 0 : 6) + (u < pitch / 2 ? 0 : 2);
                 if ((mask & (1 << corner)) == 0 && (h & 7) == 1) continue;
                 if ((u < 3 && (mask & WEST) == 0) || (u >= pitch - 3 && (mask & EAST) == 0)
                         || (v < 3 && (mask & NORTH) == 0) || (v >= pitch - 3 && (mask & SOUTH) == 0)) continue;
-                out.sprite(name, left + u, top + v);
+                String tree = species.length == 1 || (h & 1) == 0 ? name
+                        : ChartTrees.sprite(species[1 + Math.floorMod(h >>> 1, species.length - 1)]);
+                out.sprite(tree, left + u, top + v);
                 count++;
             }
         }
@@ -92,15 +88,16 @@ final class ChartInk {
     // just like ChartArtwork.Coverage, so transparent corners can interlock.
     private static final class Canopy {
         private static final int SIDE = 512, MASK = SIDE - 1;
-        private static final java.util.Map<String, boolean[]> PATTERNS = new java.util.concurrent.ConcurrentHashMap<>();
+        private static final java.util.Map<String, java.util.BitSet> PATTERNS = new java.util.concurrent.ConcurrentHashMap<>();
 
         static int index(int x, int z) { return (z & MASK) * SIDE + (x & MASK); }
-        static boolean[] pattern(String name) { return PATTERNS.computeIfAbsent(name, Canopy::pack); }
+        static java.util.BitSet pattern(String name) { return PATTERNS.computeIfAbsent(name, Canopy::pack); }
 
-        private static boolean[] pack(String name) {
+        private static java.util.BitSet pack(String name) {
             var art = ChartArtwork.loadStamp(name);
             var random = new java.util.Random(0x75C9A31EL);
-            boolean[] points = new boolean[SIDE * SIDE], blocked = new boolean[points.length];
+            var points = new java.util.BitSet(SIDE * SIDE);
+            boolean[] blocked = new boolean[SIDE * SIDE];
             int w = art.getWidth(), h = art.getHeight();
             var pixels = new java.util.HashSet<Integer>();
             for (int y = 0; y < h; y++) for (int x = 0; x < w; x++)
@@ -124,7 +121,7 @@ final class ChartInk {
                 for (int v = -rz; v <= rz; v++) for (int u = -rx; u <= rx; u++)
                     if (u * u * rz * rz + v * v * rx * rx <= rx * rx * rz * rz) blocked[index(x + u, z + v)] = true;
             }
-            int[] order = new int[points.length];
+            int[] order = new int[blocked.length];
             for (int i = 0; i < order.length; i++) {
                 int j = random.nextInt(i + 1);
                 order[i] = order[j];
@@ -147,8 +144,8 @@ final class ChartInk {
             return index(pos % SIDE + offset - dz * SIDE, pos / SIDE + dz);
         }
 
-        private static void plant(int pos, boolean[] points, boolean[] blocked, int[] excluded) {
-            points[pos] = true;
+        private static void plant(int pos, java.util.BitSet points, boolean[] blocked, int[] excluded) {
+            points.set(pos);
             for (int offset : excluded) blocked[shift(pos, offset)] = true;
         }
     }

@@ -30,6 +30,30 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @PrefixGameTestTemplate(false)
 public final class ChartGameTests {
     @GameTest(template = "empty")
+    public static void surveyCanopyAndReloadChart(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(1, 2, 1));
+        BlockPos sample = new BlockPos(at.getX() | 1, at.getY(), at.getZ() | 1);
+        var previous = level.getBlockState(sample);
+        String trees;
+        try {
+            level.setBlock(sample, Blocks.BIRCH_LEAVES.defaultBlockState(), 2);
+            trees = CanopySurvey.survey(level, sample);
+            helper.assertTrue(trees.contains("birch"), "The local canopy should be detected");
+        } finally {
+            level.setBlock(sample, previous, 2);
+        }
+        var map = new MapDocument(UUID.randomUUID(), UUID.randomUUID(), "minecraft:overworld",
+                new MapDocument.Bounds(0, 0, 16, 16));
+        var cell = new MapDocument.Cell(1, 1, MapDocument.SURFACE);
+        map.terrain.put(cell, new MapDocument.Terrain("tpirateswg:smp/claro", "plain", 70, trees));
+        var library = new MapLibrary();
+        library.add(map);
+        var restored = MapLibrary.load(library.save(new net.minecraft.nbt.CompoundTag(), level.registryAccess()), level.registryAccess());
+        helper.assertTrue(map.terrain.equals(restored.get(map.id).terrain), "Surveyed species survive reload");
+        helper.succeed();
+    }
+    @GameTest(template = "empty")
     public static void distantCursorReadsOnlyDiscoveredTerrainInView(GameTestHelper helper) {
         var paper = new MapDocument.Bounds(-256, -256, 256, 256);
         var owner = UUID.randomUUID();
