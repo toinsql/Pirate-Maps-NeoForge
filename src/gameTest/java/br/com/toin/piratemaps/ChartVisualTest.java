@@ -94,14 +94,27 @@ final class ChartVisualTest {
             }
             waiting = 0;
         }
+        if (ticks == 35) {
+            if (fixture.isCompletedExceptionally()) fixture.join();
+            if (!fixture.isDone() || PirateMaps.mapId(client.player.getMainHandItem()) == null) {
+                if (++waiting > 500) throw new IllegalStateException("Held chart did not arrive");
+                return;
+            }
+            waiting = 0;
+            client.player.setYRot(0);
+            client.player.setXRot(52);
+        }
         if (++ticks == 30) {
             client.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
             measureScalePackets();
             UUID id = client.player.getUUID();
             fixture = server.submit(() -> prepare(server.getPlayerList().getPlayer(id)));
         }
-        if (ticks == 63) screenshot(client, "00-carta-na-mao.png");
+        if (ticks == 60) screenshot(client, "00-carta-na-mao.png");
+        if (ticks == 61) client.player.setXRot(30);
+        if (ticks == 64) screenshot(client, "00b-carta-inclinada.png");
         if (ticks == 65) {
+            client.player.setYRot(180);
             fixture.join();
             PacketDistributor.sendToServer(new MapNetwork.OpenHeld());
         }

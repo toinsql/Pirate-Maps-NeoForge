@@ -54,7 +54,6 @@ final class ChartScreen extends Screen {
     private double gripX, gripZ;
     private int editLeft, editTop, editWidth, editHeight;
     private static final int[] CLOTH = {0xFFC65239, 0xFF338FA5, 0xFFD8A82E, 0xFF679342, 0xFF92548D};
-    private static final net.minecraft.resources.ResourceLocation EDGE = PirateMaps.key("textures/gui/torn_chart.png");
     private UUID editingNote;
     private UUID readingClue;
     private PaperShape.Point labelAnchor;
@@ -694,7 +693,7 @@ final class ChartScreen extends Screen {
         int[] u = {0, 24, 356, 380}, v = {0, 24, 178, 202};
         for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) {
             if (i == 1 && j == 1) continue;
-            gui.blit(EDGE, dx[i], dy[j], dx[i+1]-dx[i], dy[j+1]-dy[j], u[i], v[j],
+            gui.blit(MountedChartRenderer.EDGE, dx[i], dy[j], dx[i+1]-dx[i], dy[j+1]-dy[j], u[i], v[j],
                     u[i+1]-u[i], v[j+1]-v[j], 380, 202);
         }
     }

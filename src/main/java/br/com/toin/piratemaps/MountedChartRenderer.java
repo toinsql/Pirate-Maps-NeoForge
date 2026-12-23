@@ -2,6 +2,7 @@ package br.com.toin.piratemaps;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
@@ -10,12 +11,15 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.entity.player.PlayerRenderer;
+import net.neoforged.neoforge.client.event.RenderHandEvent;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 
 final class MountedChartRenderer extends EntityRenderer<MountedChart> {
     private static final ResourceLocation PARCHMENT = PirateMaps.key("textures/gui/parchment.png");
+    static final ResourceLocation EDGE = PirateMaps.key("textures/gui/torn_chart.png");
 
     MountedChartRenderer(EntityRendererProvider.Context context) { super(context); }
 
@@ -26,15 +30,18 @@ final class MountedChartRenderer extends EntityRenderer<MountedChart> {
     public void render(MountedChart chart, float rotation, float partialTick, PoseStack stack, MultiBufferSource buffers, int light) {
         Direction right = chart.right();
         Direction down = chart.face() == Direction.UP ? right.getClockWise() : Direction.DOWN;
-        var frame = new Frame(Vec3.atLowerCornerOf(right.getNormal()), Vec3.atLowerCornerOf(down.getNormal()),
+        var sheet = new Frame(Vec3.atLowerCornerOf(right.getNormal()), Vec3.atLowerCornerOf(down.getNormal()),
                 Vec3.atLowerCornerOf(chart.face().getNormal()), chart.sheetOrigin().subtract(chart.position()));
         var part = chart.part();
+        int width = chart.paperWidth(), height = chart.paperHeight();
+        var frame = inset(sheet, width, height);
         var layout = chart.artwork();
         var pose = stack.last();
         var page = layout == null ? null : layout.bounds();
         if (page == null) {
             patch(buffers.getBuffer(RenderType.text(PARCHMENT)), pose, frame, part.left(), part.top(),
                     part.left() + part.width(), part.top() + part.height(), 0, 0, 1, 1, 0, 0xFFFFFFFF);
+            parchment(sheet, width, height, part, pose, buffers);
             return;
         }
         double localX = chart.paperWidth() / (double) (page.maxX() - page.minX());
@@ -44,7 +51,7 @@ final class MountedChartRenderer extends EntityRenderer<MountedChart> {
         int baseLevel = ChartTile.fit(page, 64).level();
         var camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         var sublevel = SableCharts.containing(chart.level(), chart.position());
-        var delta = SableCharts.toPlot(sublevel, SableCharts.toWorld(chart.level(), camera)).subtract(chart.sheetOrigin());
+        var delta = SableCharts.toPlot(sublevel, SableCharts.toWorld(chart.level(), camera)).subtract(chart.position().add(frame.origin()));
         double distance = Math.abs(delta.dot(frame.normal()));
         double density = distance * ChartArtwork.CORE / Minecraft.getInstance().getWindow().getHeight();
         int sampling = density > 2 ? 2 : density > 0.9 ? 1 : 0;
@@ -52,7 +59,7 @@ final class MountedChartRenderer extends EntityRenderer<MountedChart> {
         var pins = new ArrayList<ArtworkNetwork.Pin>();
         drawTiles(chart, layout, frame, surface, window, pose, buffers, false, pins);
         if (baseLevel > sampling) {
-            double u = delta.dot(frame.right()), v = delta.dot(frame.down());
+            double u = delta.dot(frame.right()) / frame.right().lengthSqr(), v = delta.dot(frame.down()) / frame.down().lengthSqr();
             double nearU = Math.clamp(u, 0, chart.paperWidth()), nearV = Math.clamp(v, 0, chart.paperHeight());
             int x = Math.clamp((int) Math.floor(page.minX() + nearU / localX), page.minX(), page.maxX() - 1);
             int z = Math.clamp((int) Math.floor(page.minZ() + nearV / localZ), page.minZ(), page.maxZ() - 1);
@@ -64,6 +71,7 @@ final class MountedChartRenderer extends EntityRenderer<MountedChart> {
                         drawTiles(chart, layout, frame, surface, ChartTile.atLevel(near, sampling), pose, buffers, true, pins));
             }
         }
+        parchment(sheet, width, height, part, pose, buffers);
         for (var pin : pins) {
             double u = (pin.x() - page.minX()) * localX;
             double v = (pin.z() - page.minZ()) * localZ;
@@ -101,7 +109,60 @@ final class MountedChartRenderer extends EntityRenderer<MountedChart> {
         super.render(chart, rotation, partialTick, stack, buffers, light);
     }
 
-    static boolean drawHeld(net.neoforged.neoforge.client.event.RenderHandEvent event, ArtworkNetwork.Held held) {
+    // Inset the actual ink so holes in the rim reveal the world. Split the rim at
+    // the same logical boundaries as the ink, never along individual tile edges.
+    private static double edgePixel(int w, int h) { return Math.min(w / 260.0, h / 202.0); }
+
+    private static Frame inset(Frame sheet, int w, int h) {
+        double pad = 18 * edgePixel(w, h);
+        return new Frame(sheet.right().scale(1 - 2 * pad / w), sheet.down().scale(1 - 2 * pad / h),
+                sheet.normal(), sheet.point(pad, pad, 0));
+    }
+
+    private static void parchment(Frame sheet, int w, int h, ChartMountPart part, PoseStack.Pose pose, MultiBufferSource buffers) {
+        double pixel = edgePixel(w, h);
+        double pad = 18 * pixel;
+        double sx = 1 - 2 * pad / w, sy = 1 - 2 * pad / h;
+        double left = part.left() == 0 ? 0 : pad + part.left() * sx;
+        double top = part.top() == 0 ? 0 : pad + part.top() * sy;
+        int endX = part.left() + part.width(), endY = part.top() + part.height();
+        double right = endX == w ? w : pad + endX * sx;
+        double bottom = endY == h ? h : pad + endY * sy;
+        double[] x = {0, 24 * pixel, w - 24 * pixel, w}, y = {0, 24 * pixel, h - 24 * pixel, h};
+        int[] u = {0, 24, 356, 380}, v = {0, 24, 178, 202};
+        var out = buffers.getBuffer(RenderType.text(EDGE));
+        for (int j = 0; j < 3; j++) for (int i = 0; i < 3; i++) {
+            if (i == 1 && j == 1) continue;
+            double a = Math.max(left, x[i]), b = Math.max(top, y[j]);
+            double c = Math.min(right, x[i+1]), d = Math.min(bottom, y[j+1]);
+            if (c <= a || d <= b) continue;
+            double du = (u[i+1] - u[i]) / (x[i+1] - x[i]), dv = (v[j+1] - v[j]) / (y[j+1] - y[j]);
+            patch(out, pose, sheet, a, b, c, d,
+                    (float) ((u[i] + (a-x[i])*du)/380), (float) ((v[j] + (b-y[j])*dv)/202),
+                    (float) ((u[i] + (c-x[i])*du)/380), (float) ((v[j] + (d-y[j])*dv)/202), 0.0009, 0xFFFFFFFF);
+        }
+    }
+
+    private static void grip(RenderHandEvent event, double halfWidth, double halfHeight) {
+        var mc = Minecraft.getInstance();
+        var player = mc.player;
+        if (player.isInvisible() || !(mc.getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer renderer)) return;
+        var stack = event.getPoseStack();
+        for (int sign : new int[]{-1, 1}) {
+            stack.pushPose();
+            // The vanilla grip assumes square paper. Follow the lower corners of rectangular sheets.
+            stack.translate(sign * (Math.max(0.125, halfWidth) - 0.37), 0.31 - 0.65 * halfHeight, 0);
+            stack.mulPose(Axis.YP.rotationDegrees(182));
+            stack.mulPose(Axis.XP.rotationDegrees(45));
+            stack.mulPose(Axis.ZP.rotationDegrees(-41 * sign));
+            stack.translate(sign * 0.3f, -1.1f, 0.45f);
+            if (sign > 0) renderer.renderRightHand(stack, event.getMultiBufferSource(), event.getPackedLight(), player);
+            else renderer.renderLeftHand(stack, event.getMultiBufferSource(), event.getPackedLight(), player);
+            stack.popPose();
+        }
+    }
+
+    static boolean drawHeld(RenderHandEvent event, ArtworkNetwork.Held held) {
         var player = Minecraft.getInstance().player;
         if (player == null) return false;
         var page = held.paper();
@@ -114,31 +175,49 @@ final class MountedChartRenderer extends EntityRenderer<MountedChart> {
             var tile = new ChartTile(x, z, level);
             tiles.put(tile, ClientChartArtwork.get(held.id(), 0, tile, held.revision(), held.notes()));
         }
-        if (tiles.containsValue(null)) return false;
         boolean main = event.getHand() == net.minecraft.world.InteractionHand.MAIN_HAND;
         int side = main == (player.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT) ? 1 : -1;
-        double scale = 0.52 / Math.max(w, h);
-        var frame = new Frame(new Vec3(scale, 0, 0), new Vec3(0, -scale, 0), new Vec3(0, 0, 1),
-                new Vec3(side * 0.38 - w * scale / 2, -0.31 + h * scale / 2 - event.getEquipProgress() * 0.6
-                        + Math.sin(event.getSwingProgress() * Math.PI) * 0.08, -0.95));
+        boolean both = main && player.getOffhandItem().isEmpty();
+        double scale = (both ? 0.84 : 0.48) / Math.max(w, h);
+        var stack = event.getPoseStack();
+        stack.pushPose();
+        float swing = (float) Math.sin(Math.sqrt(event.getSwingProgress()) * Math.PI);
+        double lift = Math.sin(event.getSwingProgress() * Math.PI);
+        if (both) {
+            double pitch = Math.clamp(1.1 - event.getInterpolatedPitch() / 45.0, 0, 1);
+            float tilt = (float) (0.5 - 0.5 * Math.cos(pitch * Math.PI));
+            stack.translate(0, 0.04 + lift * 0.1 - event.getEquipProgress() * 1.2 - tilt * 0.5, -0.72 - swing * 0.4);
+            stack.mulPose(Axis.XP.rotationDegrees(-85 * tilt));
+            grip(event, w * scale / 2, h * scale / 2);
+            stack.mulPose(Axis.XP.rotationDegrees(20 * swing));
+        } else {
+            stack.translate(side * 0.43, -0.27 - event.getEquipProgress() * 0.8 + lift * 0.08, -0.83 - swing * 0.25);
+            stack.mulPose(Axis.YP.rotationDegrees(-side * 14));
+            stack.mulPose(Axis.XP.rotationDegrees(-15 - swing * 25));
+        }
+        var sheet = new Frame(new Vec3(scale, 0, 0), new Vec3(0, -scale, 0), new Vec3(0, 0, 1),
+                new Vec3(-w * scale / 2, h * scale / 2, 0));
+        var frame = inset(sheet, w, h);
         for (var entry : tiles.entrySet()) {
             var tile = entry.getKey();
             var b = tile.bounds().intersection(page).orElseThrow();
-            var out = event.getMultiBufferSource().getBuffer(RenderType.text(entry.getValue().location()));
+            var out = event.getMultiBufferSource().getBuffer(RenderType.text(entry.getValue() == null ? PARCHMENT : entry.getValue().location()));
             patch(out, event.getPoseStack().last(), frame, b.minX() - page.minX(), b.minZ() - page.minZ(),
                     b.maxX() - page.minX(), b.maxZ() - page.minZ(), texel(b.minX() - tile.minX(), tile.cells()),
                     texel(b.minZ() - tile.minZ(), tile.cells()), texel(b.maxX() - tile.minX(), tile.cells()),
                     texel(b.maxZ() - tile.minZ(), tile.cells()), 0, 0xFFFFFFFF);
         }
+        parchment(sheet, w, h, new ChartMountPart(0, 0, w, h), stack.last(), event.getMultiBufferSource());
         var face = new Frame(frame.right(), frame.down(), frame.normal(), Vec3.ZERO);
         double size = Math.max(ChartPinGraphics.VIEW_SCALE, 0.028 / scale);
-        for (var texture : tiles.values()) for (var pin : texture.pins()) {
+        for (var texture : tiles.values()) if (texture != null) for (var pin : texture.pins()) {
             var anchor = frame.point(pin.x() - page.minX(), pin.z() - page.minZ(), 0.001);
             pinFace(event.getMultiBufferSource(), event.getPoseStack().last(), face, anchor, size, size,
                     ChartPinGraphics.BASE, 0xFFFFFFFF);
             pinFace(event.getMultiBufferSource(), event.getPoseStack().last(), face, anchor.add(0, 0, 0.001), size, size,
                     ChartPinGraphics.HEAD, ChartArtwork.pigment(pin.color()));
         }
+        stack.popPose();
         return true;
     }
 
