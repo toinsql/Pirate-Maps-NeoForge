@@ -83,6 +83,26 @@ final class ChartVisualTest {
         }
     }
 
+    // Preview real baked item models without issuing a recovery ticket or changing the player's inventory.
+    @SubscribeEvent
+    static void previewItems(net.neoforged.neoforge.client.event.RenderGuiEvent.Post event) {
+        if (!ENABLED || ticks < 46 || ticks > 55) return;
+        var gui = event.getGuiGraphics();
+        var items = List.of(PirateMaps.CHART.get(), PirateMaps.CHART_CASE.get(), PirateMaps.MAP_BRUSH.get(),
+                PirateMaps.MAP_QUILL.get(), PirateMaps.MAP_PIN.get(), PirateMaps.RECOVERY_COMPASS.get());
+        for (int scale : new int[]{1, 2}) {
+            gui.pose().pushPose();
+            gui.pose().translate(gui.guiWidth() / 2 - 60 * scale, scale == 1 ? 12 : 36, 0);
+            gui.pose().scale(scale, scale, 1);
+            gui.fill(-2, -2, 122, 22, 0xff37312c);
+            for (int i = 0; i < items.size(); i++) {
+                gui.fill(i * 20 + 1, 1, i * 20 + 19, 19, 0xff8b8b8b);
+                gui.renderItem(items.get(i).getDefaultInstance(), i * 20 + 2, 2);
+            }
+            gui.pose().popPose();
+        }
+    }
+
     private static void drive(Minecraft client, MinecraftServer server) {
         boolean waitingForScreen = ticks == 87 || ticks == 281 || ticks == 494 || ticks == 624;
         boolean waitingForArtwork = ticks == 99 || ticks == 111 || ticks == 120 || ticks == 124 || ticks == 314 || ticks == 329 || ticks == 509 || ticks == 549 || ticks == 589
@@ -110,6 +130,7 @@ final class ChartVisualTest {
             UUID id = client.player.getUUID();
             fixture = server.submit(() -> prepare(server.getPlayerList().getPlayer(id)));
         }
+        if (ticks == 52) screenshot(client, "00-icones.png");
         if (ticks == 60) screenshot(client, "00-carta-na-mao.png");
         if (ticks == 61) {
             client.player.setXRot(30);

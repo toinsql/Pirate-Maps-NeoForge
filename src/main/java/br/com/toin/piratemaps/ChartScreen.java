@@ -713,28 +713,11 @@ final class ChartScreen extends Screen {
         }
     }
 
+    private static final net.minecraft.resources.ResourceLocation ROSE = PirateMaps.key("textures/gui/compass_rose.png");
+
     private void drawCompass(GuiGraphics gui) {
         if (width < 150 || height < 110) return;
-        int px = width - FRAME - 20;
-        int py = HEADER + 22;
-        for (int dy = -16; dy <= 16; dy++) {
-            int radius = (int) Math.sqrt(256 - dy * dy);
-            gui.fill(px - radius, py + dy, px + radius + 1, py + dy + 1, 0xFFCA9150);
-            if (radius > 2 && Math.abs(dy) < 15)
-                gui.fill(px - radius + 2, py + dy, px + radius - 1, py + dy + 1, 0xFFF3D7A0);
-            gui.fill(px - radius, py + dy, px - radius + 1, py + dy + 1, INK);
-            gui.fill(px + radius, py + dy, px + radius + 1, py + dy + 1, INK);
-        }
-        gui.blit(ChartStampArt.motif(1), px - 11, py - 9, 22, 22, 0, 0, 16, 16, 16, 16);
-        py += 2;
-        gui.hLine(px - 11, px + 11, py, PALE_INK);
-        for (int row = 0; row < 9; row++) {
-            int span = row / 3;
-            gui.fill(px - span, py - 8 + row, px + span + 1, py - 7 + row, 0xFF8C3B29);
-            gui.fill(px - span, py + 8 - row, px + span + 1, py + 9 - row, INK);
-        }
-        gui.fill(px - 1, py - 1, px + 2, py + 2, 0xFFF5C45D);
-        gui.drawString(font, "N", px - 3, py - 15, INK, false);
+        gui.blit(ROSE, width - FRAME - 37, HEADER + 5, 0, 0, 35, 35, 35, 35);
     }
 
     private void drawGrips(GuiGraphics gui) {
