@@ -15,7 +15,8 @@ final class TerrainField {
     private static final int FOREST = 4;
     private static final int HIGHLAND = 5;
     private static final int LAVA = 6;
-    private static final int[] COLORS = {0, 0xFFDEB887, 0xFFE8C18B, 0xFFEFD19F, 0xFFE2BC8C, 0xFFECC993, 0xFFAE6340};
+    private static final int PARCHMENT = 0xFFEFD19F;
+    private static final int[] COLORS = {PARCHMENT, 0xFFDEB887, 0xFFE8C18B, PARCHMENT, 0xFFE2BC8C, 0xFFECC993, 0xFFAE6340};
     private static final int CELL = ChartArtwork.PIXELS_PER_CELL;
     static final int SAMPLE_MARGIN = 4;
     private final int[][] samples, heights;
@@ -136,10 +137,15 @@ final class TerrainField {
             for (int x = 0; x < width; x++) {
                 int k = (y + 6) * stride + x + 6, kind = grid[k];
                 int wx = worldX + x * step, wz = worldZ + y * step;
-                int color = paperColor(paper, wx, wz);
+                int color = PARCHMENT;
                 boolean inside = kind != EMPTY;
                 if (inside) {
-                    boolean edge = touches(grid, k, 1, stride, EMPTY);
+                    // Outline unexplored terrain inside the chart, never the rectangular paper bounds.
+                    boolean edge = touches(grid, k, 1, stride, EMPTY) && (
+                            (grid[k-1] == EMPTY && wx > paper.minX() * CELL)
+                            || (grid[k+1] == EMPTY && wx + step < paper.maxX() * CELL)
+                            || (grid[k-stride] == EMPTY && wz > paper.minZ() * CELL)
+                            || (grid[k+stride] == EMPTY && wz + step < paper.maxZ() * CELL));
                     boolean water = kind == WATER;
                     boolean coast = !water && touches(grid, k, 1, stride, WATER);
                     if (edge) color = 0xFF805032;
@@ -177,15 +183,6 @@ final class TerrainField {
         return grid[k-r] > WATER || grid[k+r] > WATER || grid[k-stride*r] > WATER || grid[k+stride*r] > WATER;
     }
 
-    private static int paperColor(MapDocument.Bounds paper, int x, int z) {
-        int edge = Math.min(Math.min(x - paper.minX() * CELL, paper.maxX() * CELL - x - 1),
-                Math.min(z - paper.minZ() * CELL, paper.maxZ() * CELL - z - 1));
-        if (edge == 0) return 0xFF613823;
-        if (edge > 0 && edge < 4) return 0xFFC28F5C;
-        if (edge >= 4 && edge < 9) return 0xFFE2B886;
-        return 0xFFEFD19F;
-    }
-
     static PaperShape localContour(MapDocument map, int x, int z, int cells, int margin) {
         var bounds = new MapDocument.Bounds(x - margin, z - margin, x + cells + margin, z + cells + margin);
         return map.sheet().intersect(PaperShape.rectangle(bounds));
@@ -212,13 +209,16 @@ final class TerrainField {
         for (int row = 0; row < height; row++) {
             for (int col = 0; col < width; col++) {
                 int i = row * width + col;
-                int color = paperColor(map.paper, x0 * CELL + col * step + step / 2, z0 * CELL + row * step + step / 2);
+                int color = PARCHMENT;
                 int kind = dominant[i];
                 if (kind != EMPTY) {
                     color = COLORS[kind];
+                    int x = x0 + col * cellsPerPixel, z = z0 + row * cellsPerPixel;
                     if (col > 0 && col < width - 1 && row > 0 && row < height - 1
-                            && (boundary(kind, dominant[i - 1]) || boundary(kind, dominant[i + 1])
-                            || boundary(kind, dominant[i - width]) || boundary(kind, dominant[i + width]))) {
+                            && ((x > map.paper.minX() && boundary(kind, dominant[i - 1]))
+                            || (x + cellsPerPixel < map.paper.maxX() && boundary(kind, dominant[i + 1]))
+                            || (z > map.paper.minZ() && boundary(kind, dominant[i - width]))
+                            || (z + cellsPerPixel < map.paper.maxZ() && boundary(kind, dominant[i + width])))) {
                         color = 0xFF905D3C;
                     }
                 }

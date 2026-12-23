@@ -9,6 +9,28 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ChartArtworkTest {
     @Test
+    void parchmentHasNoBakedFrameAtAnySamplingScale() throws IOException {
+        var map = new MapDocument(UUID.randomUUID(), UUID.randomUUID(), "minecraft:overworld",
+                new MapDocument.Bounds(0, 0, 16, 16));
+        for (int level = 0; level <= 5; level++) {
+            var tile = new ChartTile(0, 0, level);
+            var blank = ImageIO.read(new ByteArrayInputStream(ChartArtwork.section(map, tile)));
+            int size = 256 >> level;
+            for (int z = 0; z < size; z++) for (int x = 0; x < size; x++)
+                assertEquals(0xFFEFD19F, blank.getRGB(ChartArtwork.GUTTER+x, ChartArtwork.GUTTER+z));
+        }
+        for (int z = 0; z < 16; z++) for (int x = 0; x < 8; x++)
+            map.terrain.put(new MapDocument.Cell(x, z, MapDocument.SURFACE),
+                    new MapDocument.Terrain("minecraft:plains", "plain", 64));
+        for (int level : new int[]{3, 4, 5}) {
+            var art = ImageIO.read(new ByteArrayInputStream(ChartArtwork.section(map, new ChartTile(0, 0, level))));
+            int g = ChartArtwork.GUTTER, middle = g + (128 >> level);
+            assertEquals(0xFFEFD19F, art.getRGB(g, middle));
+            assertNotEquals(0xFFEFD19F, art.getRGB(middle - 1, middle));
+        }
+    }
+
+    @Test
     void structuresWinThenNatureThenGroundAndLowerSymbolsWinTies() {
         var art = new java.awt.image.BufferedImage(3, 3, java.awt.image.BufferedImage.TYPE_INT_ARGB);
         for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) art.setRGB(i, j, 0xFF442211);
