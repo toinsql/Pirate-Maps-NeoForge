@@ -34,7 +34,7 @@ final class Cartography {
     }
 
     static boolean expand(ServerPlayer player, MapDocument map, MapNetwork.Resize change) {
-        if (!atTable(player, map.id) || !map.ownership.canEdit(player.getUUID()) || !map.paper.equals(change.before())) return false;
+        if (!atTable(player, map.id) || !map.writable(player.getUUID()) || !map.paper.equals(change.before())) return false;
         int a = change.left(), b = change.top(), c = change.right(), d = change.bottom();
         if (a < 0 || b < 0 || c < 0 || d < 0 || a > MAP_CELL_LIMIT || b > MAP_CELL_LIMIT || c > MAP_CELL_LIMIT || d > MAP_CELL_LIMIT) return false;
         var shape = map.paper.expand(a, b, c, d);
@@ -57,7 +57,7 @@ final class Cartography {
     }
 
     static boolean editPaper(ServerPlayer player, MapDocument map, MapNetwork.EditPaper edit) {
-        if (!atTable(player, map.id) || !map.ownership.canEdit(player.getUUID()) || edit.revision() != map.revision) return false;
+        if (!atTable(player, map.id) || !map.writable(player.getUUID()) || edit.revision() != map.revision) return false;
         if (edit.points().stream().anyMatch(p -> Math.abs((long) p.x()) > MAP_CELL_LIMIT || Math.abs((long) p.z()) > MAP_CELL_LIMIT)) return false;
         if (edit.action() == MapNetwork.CUT) return cut(player, map, edit.points());
         if (edit.points().size() != 2) return false;
@@ -84,7 +84,7 @@ final class Cartography {
     }
 
     static JoinResult join(ServerPlayer player, MapDocument map, UUID fragmentId) {
-        if (!atTable(player, map.id) || !map.ownership.canEdit(player.getUUID()) || map.id.equals(fragmentId)) return JoinResult.UNAVAILABLE;
+        if (!atTable(player, map.id) || !map.writable(player.getUUID()) || map.id.equals(fragmentId)) return JoinResult.UNAVAILABLE;
         ItemStack fragmentItem;
         if (map.id.equals(PirateMaps.mapId(player.getMainHandItem()))) fragmentItem = player.getOffhandItem();
         else if (map.id.equals(PirateMaps.mapId(player.getOffhandItem()))) fragmentItem = player.getMainHandItem();
@@ -93,7 +93,7 @@ final class Cartography {
         var library = MapLibrary.in(player.serverLevel());
         var fragment = library.get(fragmentId);
         // Joining consumes a chart, so the person holding it must control it independently of the base chart.
-        if (fragment == null || !fragment.ownership.controller().equals(player.getUUID())) return JoinResult.UNAVAILABLE;
+        if (fragment == null || fragment.readOnly || !fragment.ownership.controller().equals(player.getUUID())) return JoinResult.UNAVAILABLE;
         if (!map.canJoin(fragment)) return JoinResult.EDGES;
         if (!player.isCreative() && count(player, Items.SLIME_BALL) < 1) return JoinResult.SLIME;
         if (!player.isCreative()) consume(player, Items.SLIME_BALL, 1);

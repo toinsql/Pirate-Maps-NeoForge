@@ -17,7 +17,7 @@ final class ChartNoteCommands {
     static final int REDO = 4;
 
     static boolean edit(ServerPlayer player, MapDocument map, MapNetwork.EditNote command) {
-        if (command.layer() != MapDocument.SURFACE || player.isSpectator() || !map.ownership.canEdit(player.getUUID())) return false;
+        if (command.layer() != MapDocument.SURFACE || player.isSpectator() || !map.writable(player.getUUID())) return false;
         var author = player.getUUID();
         if (command.action() == UNDO) return map.notes.undo(author, command.layer());
         if (command.action() == REDO) return map.notes.redo(author, command.layer());
@@ -74,10 +74,10 @@ final class ChartNoteCommands {
             painted = target == null ? painted : target.ink();
         }
         if (!player.isCreative()) {
-            if (tool == ChartNotes.PIN && command.action() == PLACE) stack.shrink(1);
             int ink = tool == ChartNotes.STAMP ? 6 : label.codePointCount(0, label.length());
-            if ((tool == ChartNotes.QUILL || tool == ChartNotes.CLUE || tool == ChartNotes.STAMP) && !spend(player, "quill", ink, 72,
+            if (ink > 0 && tool != ChartNotes.BRUSH && !spend(player, "quill", ink, 72,
                     item -> item.is(PirateMaps.INK))) return false;
+            if (tool == ChartNotes.PIN && command.action() == PLACE) stack.shrink(1);
             if (tool == ChartNotes.BRUSH) {
                 int color = command.color();
                 int units = 1;

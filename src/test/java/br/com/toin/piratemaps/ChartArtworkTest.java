@@ -9,6 +9,26 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ChartArtworkTest {
     @Test
+    void coastBendsWithoutLosingAnIslandOrNarrowChannel() {
+        var map = new MapDocument(UUID.randomUUID(), UUID.randomUUID(), "minecraft:overworld",
+                new MapDocument.Bounds(0, 0, 16, 16));
+        for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
+            boolean sea = x == 3 || x >= 8 && !(x == 12 && z == 8);
+            map.terrain.put(new MapDocument.Cell(x, z, MapDocument.SURFACE),
+                    new MapDocument.Terrain("minecraft:plains", sea ? "water" : "plain", 64));
+        }
+        var image = new java.awt.image.BufferedImage(256, 256, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        new TerrainField(map, 0, 0).paint(image, 0, 0, 0, 1);
+        var shore = new java.util.HashSet<Integer>();
+        for (int z = 16; z < 240; z++) {
+            assertEquals(0xFFEDCC98, image.getRGB(56, z));
+            for (int x = 120; x < 136; x++) if (image.getRGB(x, z) == 0xFF522D23) shore.add(x);
+        }
+        assertTrue(shore.size() >= 4);
+        assertNotEquals(0xFFEDCC98, image.getRGB(200, 136));
+    }
+
+    @Test
     void parchmentHasNoBakedFrameAtAnySamplingScale() throws IOException {
         var map = new MapDocument(UUID.randomUUID(), UUID.randomUUID(), "minecraft:overworld",
                 new MapDocument.Bounds(0, 0, 16, 16));

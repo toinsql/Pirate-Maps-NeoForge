@@ -33,7 +33,7 @@ final class ChartCrew {
         if (!MapNetwork.hasChart(player, request.chart()) && ChartMounts.nearbyChart(player, request.chart()) == null) return;
         var library = MapLibrary.in(player.serverLevel());
         var map = library.get(request.chart());
-        if (map == null || !map.ownership.controller().equals(player.getUUID())) return;
+        if (map == null || map.readOnly || !map.ownership.controller().equals(player.getUUID())) return;
         var playerData = player.getPersistentData();
         long now = player.serverLevel().getServer().overworld().getGameTime();
         if (playerData.contains(LAST_REQUEST) && now - playerData.getLong(LAST_REQUEST) < 2) return;

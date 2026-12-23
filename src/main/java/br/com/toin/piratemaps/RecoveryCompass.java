@@ -63,7 +63,7 @@ final class RecoveryCompass extends Item {
             if (id == null || !ids.add(id)) continue;
             var map = library.get(id);
             var pos = player.blockPosition();
-            if (map != null && map.dimension.equals(PirateMaps.dimension(player.level()))
+            if (map != null && !map.readOnly && map.dimension.equals(PirateMaps.dimension(player.level()))
                     && map.sheet().contains((double) pos.getX() / MapDocument.CELL_SIZE, (double) pos.getZ() / MapDocument.CELL_SIZE)) {
                 String marker = player.getUUID() + "/" + last.getUUID(SESSION);
                 if (map.addLandmark("death", marker, pos, MapDocument.SURFACE)) library.setDirty();

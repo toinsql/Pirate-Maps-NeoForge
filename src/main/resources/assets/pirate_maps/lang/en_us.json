@@ -20,6 +20,9 @@
   "screen.pirate_maps.need_shears": "Bring shears to cut the chart.",
   "screen.pirate_maps.need_ink_paper": "Required materials: paper %s, ink %s.",
   "screen.pirate_maps.marker.portal": "Portal",
+  "screen.pirate_maps.read_only": "Read only · Drag to move and scroll to zoom",
+  "screen.pirate_maps.marker.treasure": "Buried treasure",
+  "screen.pirate_maps.marker.destination": "Expedition destination",
   "screen.pirate_maps.marker.banner": "Banner",
   "mount.pirate_maps.invalid": "The entire chart needs a flat, clear surface.",
   "item.pirate_maps.recovery_compass": "Last Breath Compass",
@@ -67,5 +70,5 @@
   "screen.pirate_maps.waypoint.dimension": "This waypoint belongs to another dimension.",
   "screen.pirate_maps.waypoint.outside": "That point is outside the chart or on a cutout.",
   "screen.pirate_maps.waypoint.duplicate": "A pin with that name is already in this spot.",
-  "screen.pirate_maps.waypoint.need_pin": "Bring a pin in your inventory."
+  "screen.pirate_maps.waypoint.need_pin": "Bring a pin and ink for its label."
 }

@@ -18,6 +18,7 @@ final class MapDocument {
 
     final UUID id;
     UUID placement;
+    net.minecraft.nbt.CompoundTag mountedItem;
     final MapOwnership ownership;
     final String dimension;
     Bounds paper;
@@ -27,6 +28,10 @@ final class MapDocument {
     final Map<String, Landmark> landmarks = new LinkedHashMap<>();
     final java.util.Set<UUID> positionShares = new java.util.HashSet<>();
     final ChartNotes notes = new ChartNotes();
+    boolean readOnly;
+    final java.util.List<VanillaCharts.Print> prints = new java.util.ArrayList<>();
+
+    boolean writable(UUID player) { return !readOnly && ownership.canEdit(player); }
     private PaperShape sheet;
     int inkCredits;
     long revision;
@@ -95,6 +100,7 @@ final class MapDocument {
     MapDocument copyTerrain(UUID newOwner, Bounds selection) {
         Bounds area = paper.intersection(selection).orElseThrow();
         MapDocument copy = new MapDocument(UUID.randomUUID(), newOwner, dimension, area);
+        for (var print : prints) copy.prints.add(print.crop(copy.sheet));
         terrain.forEach((cell, value) -> {
             if (area.contains(cell.x(), cell.z())) copy.terrain.put(cell, value);
         });
@@ -107,6 +113,8 @@ final class MapDocument {
         if (extracted.isEmpty() || remainder.isEmpty()) return Optional.empty();
         var fragment = new MapDocument(UUID.randomUUID(), newOwner, dimension, extracted.bounds());
         fragment.sheet = extracted;
+        for (var print : prints) fragment.prints.add(print.crop(extracted));
+        prints.replaceAll(print -> print.crop(remainder));
         var tiles = terrain.entrySet().iterator();
         while (tiles.hasNext()) {
             var tile = tiles.next();
@@ -153,6 +161,7 @@ final class MapDocument {
     }
 
     void join(MapDocument fragment) {
+        prints.addAll(fragment.prints);
         sheet = sheet.union(fragment.sheet);
         paper = new Bounds(Math.min(paper.minX(), fragment.paper.minX()), Math.min(paper.minZ(), fragment.paper.minZ()),
                 Math.max(paper.maxX(), fragment.paper.maxX()), Math.max(paper.maxZ(), fragment.paper.maxZ()));

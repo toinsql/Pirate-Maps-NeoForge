@@ -2,11 +2,13 @@
 
 Mod de cartografia para Minecraft Java 1.21.1 com NeoForge 21.1.248 e Java 21. [Plano aprovado](https://chatgpt.com/space/page_163493d057e48191b97bd8a4a69fffe8)
 
-Para jogar, coloque `pirate_maps-1.1.10.jar` na pasta `mods` da instância, substituindo qualquer versão anterior do Pirate Maps. Em multijogador, instale a mesma versão no servidor e nos clientes. Sable, Create Aeronautics, Corpse e Open Parties and Claims são integrações opcionais.
+Para jogar, coloque `pirate_maps-1.1.11.jar` na pasta `mods` da instância, substituindo qualquer versão anterior do Pirate Maps. Em multijogador, instale a mesma versão no servidor e nos clientes. Sable, Create Aeronautics, Corpse e Open Parties and Claims são integrações opcionais.
 
-[Baixar a versão 1.1.7](https://github.com/toinsql/Pirate-Maps-NeoForge/releases/tag/v1.1.7) · [Ver o litoral](docs/litoral.png)
+[Baixar a versão 1.1.10](https://github.com/toinsql/Pirate-Maps-NeoForge/releases/tag/v1.1.10) · [Ver o litoral](docs/litoral.png)
 
 [Ver os seis ícones em duas escalas](docs/icones.png)
+
+[Contornos das regiões](docs/regioes.png) · [Carta de tesouro de teste em modo de leitura](docs/tesouro.png)
 
 ![Carta nas duas mãos](docs/maos.png)
 
@@ -41,7 +43,7 @@ O chão usa dez famílias de texturas em dois tons claros de sépia. Mato, flore
 
 ![Amostras do chão por bioma](docs/solo.png)
 
-O pergaminho usa gravuras em sépia, com copas arredondadas e escarpas calculadas a partir da altitude observada, ondas espaçadas e um segundo traço nas águas rasas. A prévia em primeira pessoa usa as mesmas gravuras da carta aberta e da colocada. Com a mão secundária livre, o jogador segura a carta pelas duas laterais. Olhe para baixo para ler. A seta acompanha sua posição e direção na dimensão da carta. Fora da área mapeada, ela fica junto à margem. A ponta de cada alfinete indica o ponto marcado, mesmo quando outra pessoa edita a carta. Com outro item na mão secundária, a carta fica de lado. As bordas rasgadas contornam a folha inteira, inclusive quando ela atravessa vários chunks na parede ou no chão. Cada quadrante tem 16 × 16 pixels na escala de detalhe. Na primeira abertura, cada pixel da carta ocupa 2 × 2 pixels da tela. Home enquadra a folha inteira. O traçado das margens consulta os oito vizinhos. As gravuras usam coordenadas do mundo e podem atravessar as divisões entre quadrantes. Cada espécie usa uma só gravura em tamanho nativo, inclusive nas árvores isoladas. Os carvalhos medem 9 × 9 pixels, os pinheiros 9 × 11 e as palmeiras 10 × 10. O encaixe segue a silhueta de cada espécie, com clareiras entre os grupos. Casas e estruturas têm prioridade sobre a vegetação, que tem prioridade sobre o terreno. Dentro de cada categoria, a gravura mais abaixo na carta tem preferência. Se houver conflito de posição ou de pixels visíveis, a gravura de prioridade menor fica de fora. As anotações do jogador permanecem sobre o mapa. A visão distante usa desenhos menores e, nas escalas mais afastadas, áreas de cor. As cartas já salvas ganham a arte nova quando o servidor as desenha novamente. O território, os textos e os recortes mantêm as coordenadas originais.
+O pergaminho usa gravuras em sépia, com copas arredondadas e escarpas calculadas a partir da altitude observada, ondas espaçadas e um segundo traço nas águas rasas. A prévia em primeira pessoa usa as mesmas gravuras da carta aberta e da colocada. Com a mão secundária livre, o jogador segura a carta pelas duas laterais. Olhe para baixo para ler. A seta acompanha sua posição e direção na dimensão da carta. Fora da área mapeada, ela fica junto à margem. A ponta de cada alfinete indica o ponto marcado, mesmo quando outra pessoa edita a carta. Com outro item na mão secundária, a carta fica de lado. As bordas rasgadas contornam a folha inteira, inclusive quando ela atravessa vários chunks na parede ou no chão. Cada quadrante tem 16 × 16 pixels na escala de detalhe. Na primeira abertura, cada pixel da carta ocupa 2 × 2 pixels da tela. Home enquadra a folha inteira. As margens combinam a célula central com as oito vizinhas para formar curvas. O traçado acompanha as coordenadas do mundo, inclusive na junção de folhas. As gravuras usam coordenadas do mundo e podem atravessar as divisões entre quadrantes. Cada espécie usa uma só gravura em tamanho nativo, inclusive nas árvores isoladas. Os carvalhos medem 9 × 9 pixels, os pinheiros 9 × 11 e as palmeiras 10 × 10. O encaixe segue a silhueta de cada espécie, com clareiras entre os grupos. Casas e estruturas têm prioridade sobre a vegetação, que tem prioridade sobre o terreno. Dentro de cada categoria, a gravura mais abaixo na carta tem preferência. Se houver conflito de posição ou de pixels visíveis, a gravura de prioridade menor fica de fora. As anotações do jogador permanecem sobre o mapa. A visão distante usa desenhos menores e, nas escalas mais afastadas, áreas de cor. As cartas já salvas ganham a arte nova quando o servidor as desenha novamente. O território, os textos e os recortes mantêm as coordenadas originais.
 
 ## Testes no Windows
 
@@ -112,7 +114,7 @@ O teste `pirateClaimsQa` seleciona um mundo descartável em `client-claims\saves
 
 ## Como jogar
 
-- Fabrique uma carta com papel, bússola e tinta. Abra na mão com o botão direito ou use `M` enquanto carrega uma carta. Use `Home` para enquadrar a folha inteira.
+- Cerque uma bússola com oito papéis para criar uma carta náutica. A receita com papel, bússola e tinta também funciona. Leve tinta para registrar as regiões em sobrevivência. Mapas vanilla vazios e preenchidos viram cartas ao entrar no inventário. Isso inclui mapas encontrados em baús ou comprados de aldeões. Para pilhas, selecione o item com um espaço livre. A conversão guarda uma cópia da imagem original, da escala, da dimensão e dos destinos. Cada carta segue independente das outras cópias vanilla. Abra na mão com o botão direito ou use `M` enquanto carrega uma carta. Use `Home` para enquadrar a folha inteira.
 - Fabrique o estojo com quatro couros e um lingote de cobre. Use o botão direito com o estojo na mão para guardar até nove cartas. Retire uma carta para usá-la.
 - A carta começa a registrar o caminho ao ser carregada no inventário, mesmo antes de ser aberta. Cada quadrante cobre um chunk de 16×16 blocos. Uma bolsa de tinta revela 12 quadrantes novos. O caminho percorrido sem tinta fica pendente e aparece após reabastecer. Revisitar um quadrante revelado é gratuito. Os trajetos descobertos têm contorno nas bordas expostas.
 - As tags dos biomas definem as gravuras da superfície. Por exemplo, os pântanos usam juncos, enquanto biomas de selva montanhosa misturam picos e palmeiras. Estruturas registradas são marcadas quando a linha de visão alcança uma peça.
@@ -126,9 +128,9 @@ O teste `pirateClaimsQa` seleciona um mundo descartável em `client-claims\saves
 - Use **Mostrar posição** com a carta na mão ou colocada ao alcance. Para autorizar a carta que outro jogador está segurando, interaja com ele de mão vazia. Pressione `H` para revogar de longe. Cópias e recortes precisam de novas autorizações.
 - Com Sable instalado, a carta mostra os navios à vista de quem a consulta. O servidor verifica a dimensão, a área da carta e se há uma linha de visão livre até o casco, a até 96 blocos e 45° do centro da mira. A visão é recalculada periodicamente para cada jogador. Em cascos grandes, o servidor verifica uma amostra de pontos e pode deixar de detectar uma ponta muito pequena. A carta pode ser colocada no convés.
 - Ao renascer, o jogador recebe uma bússola para a última morte. Com um corpo compatível, ela desaparece ao interagir com ele. Sem corpo, desaparece ao chegar perto do local. As marcas de morte ficam nos mapas que o jogador carregava e podem ser apagadas com o botão direito na tela.
-- Use os ícones no topo da carta para escolher alfinete, pincel ou pena. Leve a ferramenta no inventário e escolha a cor do alfinete ou do pincel na paleta. Um alfinete é usado por marca. A tinta da pena e o corante do pincel rendem várias ações. Use botão direito para apagar, Shift+clique para editar uma marca ou texto e Ctrl+Z/Y para desfazer ou refazer seus traços.
+- Use os ícones na lateral da carta para escolher alfinete, pincel ou pena. Leve a ferramenta no inventário e escolha a cor do alfinete ou do pincel na paleta. Um alfinete é usado por marca. A tinta da pena e o corante do pincel rendem várias ações. Use botão direito para apagar, Shift+clique para editar uma marca ou texto e Ctrl+Z/Y para desfazer ou refazer seus traços.
 - Com a pena e tinta no inventário, use o carimbo para aplicar âncora, rosa dos ventos ou ondas. Use o ícone de X para marcar um tesouro e escrever a pista. Com as ferramentas recolhidas, qualquer leitor da carta pode clicar no X para ler a pista. Um recorte leva a pista com o quadrante que contém o centro do X.
-- Com as ferramentas recolhidas, use **Importar marcador** e cole um código compartilhado pelo Xaero no formato `xaero-waypoint:…`. A posição precisa cair na folha e na dimensão certa. A cor vira o corante mais próximo da paleta de alfinetes. Cada importação usa um alfinete em sobrevivência.
+- Com as ferramentas recolhidas, use **Importar marcador** e cole um código compartilhado pelo Xaero no formato `xaero-waypoint:…`. A posição precisa cair na folha e na dimensão certa. A cor vira o corante mais próximo da paleta de alfinetes. Cada importação usa um alfinete e tinta para escrever o nome em sobrevivência.
 
 ## Materiais em sobrevivência
 
@@ -139,7 +141,9 @@ Cada novo bloco de folha custa um papel. Uma bola de slime cola até quatro bloc
 | 2×7 | 13 papéis e 4 bolas de slime | 14 papéis e 4 bolsas de tinta |
 | 4×2 | 7 papéis e 2 bolas de slime | 8 papéis e 2 bolsas de tinta |
 
-A pena rende até 72 caracteres por bolsa de tinta. O corante do pincel dura mais em traços curtos e finos. Renomear um alfinete conserva a cor escolhida e retirar a marca devolve o alfinete.
+Mapas travados, cartas com destinos especiais, cores personalizadas ou nome de item especial são de leitura. Você pode abrir e montar essas cartas, mas não desenhar, marcar, recortar ou juntar. Uma renomeação simples na bigorna não trava um mapa comum.
+
+Em sobrevivência, a pena e os nomes dos alfinetes compartilham um saldo de 72 caracteres por bolsa de tinta. Cada carimbo custa seis unidades. O corante do pincel dura mais em traços curtos e finos. Renomear um alfinete conserva a cor escolhida e retirar a marca devolve o alfinete.
 
 ## Pacotes de recursos
 

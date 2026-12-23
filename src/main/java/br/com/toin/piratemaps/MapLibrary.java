@@ -44,7 +44,16 @@ final class MapLibrary extends SavedData {
                     tag.getInt("right"), tag.getInt("bottom"));
             var map = new MapDocument(tag.getUUID("id"), tag.getUUID("owner"), tag.getString("dimension"), paper);
             if (tag.hasUUID("placement")) map.placement = tag.getUUID("placement");
+            if (tag.contains("mountedItem", Tag.TAG_COMPOUND)) map.mountedItem = tag.getCompound("mountedItem");
             map.inkCredits = tag.getInt("ink");
+            map.readOnly = tag.getBoolean("readOnly");
+            for (Tag entry : tag.getList("prints", Tag.TAG_COMPOUND)) {
+                var src = (CompoundTag) entry;
+                byte[] colors = src.getByteArray("colors");
+                if (colors.length == 16384 && src.getInt("scale") >= 0 && src.getInt("scale") <= 4)
+                    map.prints.add(new VanillaCharts.Print(src.getInt("x"), src.getInt("z"), src.getInt("scale"),
+                            colors, readShape(src.getList("mask", Tag.TAG_LIST))));
+            }
             map.revision = tag.getLong("revision");
             readPlayers(tag.getList("editors", Tag.TAG_COMPOUND), map.ownership.editors);
             readPlayers(tag.getList("positionShares", Tag.TAG_COMPOUND), map.positionShares);
@@ -76,6 +85,7 @@ final class MapLibrary extends SavedData {
             var tag = new CompoundTag();
             tag.putUUID("id", map.id);
             if (map.placement != null) tag.putUUID("placement", map.placement);
+            if (map.mountedItem != null) tag.put("mountedItem", map.mountedItem);
             tag.putUUID("owner", map.ownership.owner);
             tag.put("editors", writePlayers(map.ownership.editors));
             tag.put("positionShares", writePlayers(map.positionShares));
@@ -90,6 +100,18 @@ final class MapLibrary extends SavedData {
             tag.putInt("right", map.paper.maxX());
             tag.putInt("bottom", map.paper.maxZ());
             tag.putInt("ink", map.inkCredits);
+            tag.putBoolean("readOnly", map.readOnly);
+            var prints = new ListTag();
+            for (var print : map.prints) {
+                var src = new CompoundTag();
+                src.putInt("x", print.x());
+                src.putInt("z", print.z());
+                src.putInt("scale", print.scale());
+                src.putByteArray("colors", print.colors());
+                src.put("mask", writeShape(print.mask()));
+                prints.add(src);
+            }
+            tag.put("prints", prints);
             tag.putLong("revision", map.revision);
             tag.putLong("notesRevision", map.notes.revision);
             tag.put("terrain", writeTerrain(map.terrain));

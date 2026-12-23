@@ -79,11 +79,11 @@ final class ChartArtwork implements ChartInk.Canvas, AutoCloseable {
         var marks = map.landmarks.values().stream().filter(marker -> includesLandmark(marker, x0, z0, cells, step)).toList();
         var bounds = noteWindow(x0, z0, cells, step);
         var notes = map.notes.entries.values().stream().filter(note -> includesNote(note, bounds)).toList();
-        return new Inputs(map.paper, map.sheet(), Arrays.asList(ground), marks, notes);
+        return new Inputs(map.paper, map.sheet(), Arrays.asList(ground), marks, notes, List.copyOf(map.prints));
     }
 
     record Inputs(MapDocument.Bounds paper, PaperShape contour, List<MapDocument.Terrain> terrain,
-                  List<MapDocument.Landmark> marks, List<ChartNotes.Note> notes) {}
+                  List<MapDocument.Landmark> marks, List<ChartNotes.Note> notes, List<VanillaCharts.Print> prints) {}
 
     private void draw(MapDocument map, int x0, int z0, int cells, int step) {
         PaperShape cutPaper;
@@ -103,11 +103,24 @@ final class ChartArtwork implements ChartInk.Canvas, AutoCloseable {
             cutPaper = map.sheet().sameOutline(PaperShape.rectangle(map.paper)) ? null
                     : TerrainField.localContour(map, x0, z0, cells, step);
         }
+        for (var print : map.prints) {
+            if (print.mask().isEmpty() || print.mask().bounds().intersection(noteWindow(x0, z0, cells, step)).isEmpty()) continue;
+            var layer = (Graphics2D) graphics.create();
+            try {
+                layer.scale(1.0 / step, 1.0 / step);
+                layer.clip(outline(print.mask(), x0, z0));
+                int span = 128 << print.scale();
+                layer.drawImage(print.image(), print.x() - x0 * PIXELS_PER_CELL,
+                        print.z() - z0 * PIXELS_PER_CELL, span, span, null);
+            } finally { layer.dispose(); }
+        }
         for (var marker : map.landmarks.values()) {
             if (!includesLandmark(marker, x0, z0, cells, step)) continue;
             int x = Math.floorDiv(marker.x() - x0 * MapDocument.CELL_SIZE, step);
             int y = Math.floorDiv(marker.z() - z0 * MapDocument.CELL_SIZE, step);
             switch (marker.icon()) {
+                case "treasure" -> sprite("stamp_treasure", x, y);
+                case "destination" -> sprite("atlas/fort", x, y);
                 case "portal", "banner" -> sprite(marker.icon(), x, y);
                 default -> ChartInk.landmark(this, marker.type(), x, y, step);
             }
@@ -232,7 +245,7 @@ final class ChartArtwork implements ChartInk.Canvas, AutoCloseable {
     @Override
     public void sprite(String name, int x, int y) {
         Layer layer = switch (name) {
-            case "portal", "banner", "atlas/house", "atlas/cottage", "atlas/village", "atlas/dock", "atlas/fort" -> Layer.STRUCTURE;
+            case "stamp_treasure", "portal", "banner", "atlas/house", "atlas/cottage", "atlas/village", "atlas/dock", "atlas/fort" -> Layer.STRUCTURE;
             case "atlas/wave0", "atlas/wave1", "atlas/ripple", "atlas/sand" -> Layer.GROUND;
             default -> Layer.NATURE;
         };
@@ -240,7 +253,7 @@ final class ChartArtwork implements ChartInk.Canvas, AutoCloseable {
     }
 
     static BufferedImage loadStamp(String name) {
-        if (name.startsWith("atlas/")) return read("textures/gui/ink/" + name + ".png");
+        if (name.startsWith("atlas/") || name.equals("stamp_treasure")) return read("textures/gui/ink/" + name + ".png");
         var art = new BufferedImage(9, 14, BufferedImage.TYPE_INT_ARGB);
         var g = art.createGraphics();
         try {

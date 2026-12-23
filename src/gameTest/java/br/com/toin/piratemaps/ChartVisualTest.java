@@ -536,12 +536,47 @@ final class ChartVisualTest {
             client.gameMode.interact(client.player, mounted, net.minecraft.world.InteractionHand.MAIN_HAND);
         }
         if (tick == 179) chart(client).keyPressed(org.lwjgl.glfw.GLFW.GLFW_KEY_HOME, 0, 0);
-        if (tick > 183 && chart(client).artworkReady()) {
+        if (tick > 183 && tick < 351 && chart(client).artworkReady()) {
             screenshot(client, "20-carta-grande-reaberta.png");
             LogUtils.getLogger().info("Pirate Maps verified overview textures across the mounted 18x12 chart and opened it by interaction");
+            chart(client).onClose();
+            mountedTick = 351;
+            server.submit(() -> {
+                var player = server.getPlayerList().getPlayer(id);
+                var level = player.serverLevel();
+                var source = net.minecraft.world.item.MapItem.create(level, player.getBlockX(), player.getBlockZ(), (byte) 1, true, true);
+                var data = level.getMapData(source.get(net.minecraft.core.component.DataComponents.MAP_ID));
+                for (int i = 0; i < data.colors.length; i++) {
+                    int x = i % 128, z = i / 128;
+                    double shore = Math.hypot(x-68, z-60) + 6*Math.sin(z*.14) + 4*Math.cos(x*.23);
+                    if (shore > 47) data.colors[i] = (byte)(shore < 49 || (z % 4 == 0 && x % 9 < 4) ? 105 : 106);
+                }
+                net.minecraft.world.level.saveddata.maps.MapItemSavedData.addTargetDecoration(source,
+                        new BlockPos(data.centerX + 24, 64, data.centerZ - 28), "+",
+                        net.minecraft.world.level.saveddata.maps.MapDecorationTypes.RED_X);
+                player.getInventory().setItem(player.getInventory().selected, source);
+            }).join();
+            return false;
+        }
+        if (tick == 375) {
+            if (PirateMaps.mapId(client.player.getMainHandItem()) == null) throw new IllegalStateException("Map not imported");
+            var imported = PirateMaps.mapId(client.player.getMainHandItem());
+            server.submit(() -> {
+                var map = MapLibrary.in(server.getPlayerList().getPlayer(id).serverLevel()).get(imported);
+                if (!map.readOnly || !map.terrain.isEmpty() || !map.pending.isEmpty())
+                    throw new IllegalStateException("The protected map accepted new terrain");
+                for (byte color : map.prints.getFirst().colors())
+                    if (color != 0 && color != 105 && color != 106)
+                        throw new IllegalStateException("Vanilla changed the chart before import");
+            }).join();
+            PacketDistributor.sendToServer(new MapNetwork.OpenHeld());
+        }
+        if (tick == 398) chart(client).keyPressed(org.lwjgl.glfw.GLFW.GLFW_KEY_HOME, 0, 0);
+        if (tick > 408 && chart(client).artworkReady()) {
+            screenshot(client, "21-tesouro.png");
             return true;
         }
-        if (tick > 350) throw new IllegalStateException("The mounted chart did not reopen with its full artwork");
+        if (tick == 350 || tick > 600) throw new IllegalStateException("The mounted or treasure chart did not load");
         return false;
     }
 

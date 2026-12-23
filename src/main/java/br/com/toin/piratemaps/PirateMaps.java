@@ -61,6 +61,7 @@ public final class PirateMaps {
         MENUS.register(modBus);
         modBus.addListener(MapNetwork::register);
         modBus.addListener(PirateMaps::addCreativeItems);
+        NeoForge.EVENT_BUS.addListener(PirateMaps::importMaps);
         NeoForge.EVENT_BUS.addListener(PirateMaps::survey);
         NeoForge.EVENT_BUS.addListener(PirateMaps::useCartographyTable);
         NeoForge.EVENT_BUS.addListener(ChartCustody::pickUp);
@@ -136,6 +137,11 @@ public final class PirateMaps {
 
     private static final java.util.Map<ServerPlayer, ArtworkNetwork.Held[]> LAST_HELD = new java.util.WeakHashMap<>();
 
+    // Convert before vanilla inventoryTick can survey around the recipient for free.
+    private static void importMaps(PlayerTickEvent.Pre event) {
+        if (event.getEntity() instanceof ServerPlayer player && !player.isSpectator()) VanillaCharts.receive(player);
+    }
+
     private static void survey(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer player) || player.isSpectator()) return;
         var previous = LAST_HELD.computeIfAbsent(player, ignored -> new ArtworkNetwork.Held[2]);
@@ -164,7 +170,7 @@ public final class PirateMaps {
                 && !inOpenWater(level, position)) return;
 
         var map = openDocument(player, chart);
-        if (map == null || !map.ownership.canEdit(player.getUUID()) || !map.dimension.equals(dimension(level))) return;
+        if (map == null || !map.writable(player.getUUID()) || !map.dimension.equals(dimension(level))) return;
         var library = MapLibrary.in(level);
         int layer = MapDocument.SURFACE;
         var cell = MapDocument.Cell.at(position.getX(), position.getZ(), layer);

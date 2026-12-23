@@ -35,6 +35,7 @@ final class ChartMounts {
             Direction face = event.getHitVec().getDirection();
             if (face != Direction.DOWN && chart != null && chart.ownership.canEdit(player.getUUID())
                     && tryPlace(player, chart, event.getPos(), face)) {
+                chart.mountedItem = (CompoundTag) event.getItemStack().copyWithCount(1).save(player.registryAccess());
                 event.getItemStack().shrink(1); // The physical chart owns the document while it is placed, including in creative.
             } else {
                 player.displayClientMessage(Component.translatable("mount.pirate_maps.invalid"), true);

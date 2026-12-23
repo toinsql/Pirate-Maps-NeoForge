@@ -57,7 +57,7 @@ final class MapNetwork {
             if (!hasChart(player, packet.id()) && ChartMounts.nearbyChart(player, packet.id()) == null) return;
             var library = MapLibrary.in(player.serverLevel());
             var map = library.get(packet.id());
-            if (map != null && map.landmarks.values().removeIf(marker -> marker.icon().equals("death") && packet.marker().equals(marker.type()))) {
+            if (map != null && !map.readOnly && map.landmarks.values().removeIf(marker -> marker.icon().equals("death") && packet.marker().equals(marker.type()))) {
                 map.revision++;
                 library.setDirty();
             }
@@ -168,9 +168,9 @@ final class MapNetwork {
                 ? new MapDocument.Bounds(x - MAX_RADIUS, z - MAX_RADIUS, x + MAX_RADIUS, z + MAX_RADIUS) : visible);
         List<MapDocument.Landmark> landmarks = viewport.map(bounds -> visibleLandmarks(player, map, bounds)).orElseGet(List::of);
         List<ChartPositions.Mark> players = viewport.isPresent() ? ChartPositions.visible(player, map, viewport.get()) : List.of();
-        boolean editor = map.ownership.canEdit(player.getUUID());
+        boolean editor = map.writable(player.getUUID());
         PacketDistributor.sendToPlayer(player, new Snapshot(map.id, open, bench && editor,
-                editor && !player.isSpectator(), !player.isSpectator() && map.ownership.controller().equals(player.getUUID()),
+                editor && !player.isSpectator(), !map.readOnly && !player.isSpectator() && map.ownership.controller().equals(player.getUUID()),
                 ChartPositions.canEnable(player, map.id), map.positionShares.contains(player.getUUID()),
                 map.dimension, paper, map.revision, map.notes.revision, x, z, layer,
                 biomeUnderCursor(map, viewport.orElse(null), cursor), landmarks, players));

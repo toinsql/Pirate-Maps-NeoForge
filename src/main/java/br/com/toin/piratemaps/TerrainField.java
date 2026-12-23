@@ -60,20 +60,53 @@ final class TerrainField {
 
     PaperShape cutPaper() { return cutPaper; }
 
-    // The four corners together consult all eight neighbours. Only round a convex
-    // tip when the two sides and the opposite diagonal belong to the other shore.
-    private int sample(int x, int y, int pitch) {
-        int i = Math.floorDiv(x, pitch) - minCellX, j = Math.floorDiv(y, pitch) - minCellZ;
+    // Quadratic B-spline weights blend nine observations. Drift is anchored to
+    // world coordinates, so neighboring tiles and different zooms agree.
+    private static double drift(double x) {
+        return .112 * Math.sin(x * 1.19) + .048 * Math.sin(x * 2.73 + 1.74)
+                + .022 * Math.sin(x * 5.16);
+    }
+
+    private int sample(int x, int y, int pitch, double bendX, double bendZ) {
+        int col = Math.floorDiv(x, pitch), row = Math.floorDiv(y, pitch);
+        int i = col - minCellX, j = row - minCellZ;
         if (i < 1 || j < 1 || i >= samples.length - 1 || j >= samples.length - 1) return EMPTY;
         int center = samples[j][i];
-        if (center == EMPTY || pitch < 4) return center;
-        int u = Math.floorMod(x, pitch), v = Math.floorMod(y, pitch);
-        if (Math.min(u, pitch - 1 - u) + Math.min(v, pitch - 1 - v) >= pitch / 4) return center;
-        int dx = u < pitch / 2 ? -1 : 1, dy = v < pitch / 2 ? -1 : 1;
-        int a = samples[j][i + dx], b = samples[j + dy][i], c = samples[j + dy][i + dx];
-        if (a == EMPTY || b == EMPTY || c == EMPTY) return center;
-        if (center == WATER && a != WATER && b != WATER && c != WATER) return SAND;
-        return a == WATER && b == WATER && c == WATER ? WATER : center;
+        if (pitch < 4 || !paper.contains(col, row) || (center == EMPTY && cutPaper != null)) return center;
+        double u = (Math.floorMod(x, pitch) + .5) / pitch - .5 + bendX;
+        double v = (Math.floorMod(y, pitch) + .5) / pitch - .5 + bendZ;
+        int dx = (int)Math.floor(u + .5), dz = (int)Math.floor(v + .5);
+        u -= dx;
+        v -= dz;
+        double known = 0, water = 0, best = -1;
+        int land = PLAINS;
+        for (int z = -1; z <= 1; z++) {
+            int iz = j + dz + z;
+            if (iz < 0 || iz >= samples.length) continue;
+            double wz = weight(v, z);
+            for (int a = -1; a <= 1; a++) {
+                int ix = i + dx + a;
+                if (ix < 0 || ix >= samples.length) continue;
+                int kind = samples[iz][ix];
+                if (kind == EMPTY) continue;
+                double w = wz * weight(u, a);
+                known += w;
+                if (kind == WATER) water += w;
+                else if (w > best) {
+                    best = w;
+                    land = kind;
+                }
+            }
+        }
+        if (known < .46) return EMPTY;
+        if (water > known * .5) return WATER;
+        return center > WATER ? center : land;
+    }
+
+    private static double weight(double f, int offset) {
+        if (offset == 0) return .75 - f*f;
+        double t = .5 + offset*f;
+        return .5 * t*t;
     }
 
     // Interpolate surveyed heights only. The resulting contour and rock face
@@ -124,10 +157,14 @@ final class TerrainField {
         int stride = width + 12;
         int[] grid = new int[stride * (height + 12)];
         int[] levels = new int[grid.length];
+        double[] bendZ = new double[stride];
+        for (int i = -6; i < width + 6; i++) bendZ[i+6] = drift((worldX / step + i + .5) / pitch + 23);
+        double[] bendX = new double[height + 12];
+        for (int j = -6; j < height + 6; j++) bendX[j+6] = drift((worldZ / step + j + .5) / pitch);
         for (int j = -6; j < height + 6; j++) for (int i = -6; i < width + 6; i++) {
             int k = (j + 6) * stride + i + 6;
             int x = worldX / step + i, z = worldZ / step + j;
-            grid[k] = sample(x, z, pitch);
+            grid[k] = sample(x, z, pitch, bendX[j+6], bendZ[i+6]);
             levels[k] = pitch >= 4 && grid[k] > WATER ? terrace(x, z, pitch) : -1;
         }
         int[] pixels = ((DataBufferInt) result.getRaster().getDataBuffer()).getData();

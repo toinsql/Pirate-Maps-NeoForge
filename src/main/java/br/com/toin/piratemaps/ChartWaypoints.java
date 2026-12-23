@@ -41,7 +41,7 @@ final class ChartWaypoints {
     }
 
     static Result importWaypoint(ServerPlayer player, MapDocument map, String text) {
-        if (player.isSpectator() || !map.ownership.canEdit(player.getUUID())) return Result.ACCESS;
+        if (player.isSpectator() || !map.writable(player.getUUID())) return Result.ACCESS;
         var waypoint = parse(text, PirateMaps.dimension(player.level()));
         if (waypoint == null) return Result.FORMAT;
         if (!map.dimension.equals(waypoint.dimension())) return Result.DIMENSION;

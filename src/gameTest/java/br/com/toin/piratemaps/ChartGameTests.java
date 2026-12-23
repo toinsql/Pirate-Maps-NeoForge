@@ -30,6 +30,64 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @PrefixGameTestTemplate(false)
 public final class ChartGameTests {
     @GameTest(template = "empty")
+    public static void vanillaChartImportAndLock(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = new ServerPlayer(level.getServer(), level, new GameProfile(UUID.randomUUID(), "Navigator"),
+                ClientInformation.createDefault());
+        var source = net.minecraft.world.item.MapItem.create(level, -90, 130, (byte) 1, true, true);
+        var data = level.getMapData(source.get(DataComponents.MAP_ID));
+        data.colors[123] = 22;
+        var library = MapLibrary.in(level);
+        var ordinary = library.get(PirateMaps.mapId(VanillaCharts.convert(player, source)));
+        helper.assertTrue(ordinary.writable(player.getUUID()) && ordinary.prints.getFirst().colors()[123] == 22,
+                "Normal maps retain their colors and allow writing");
+        var frozen = net.minecraft.world.item.MapItem.create(level, 0, 0, (byte) 0, true, false);
+        var frozenId = frozen.get(DataComponents.MAP_ID);
+        level.setMapData(frozenId, level.getMapData(frozenId).locked());
+        helper.assertTrue(library.get(PirateMaps.mapId(VanillaCharts.convert(player, frozen))).readOnly,
+                "A vanilla map locked with glass stays locked without any destination");
+        var pos = new BlockPos(data.centerX + 9, 64, data.centerZ - 7);
+        net.minecraft.world.level.saveddata.maps.MapItemSavedData.addTargetDecoration(source, pos, "+",
+                net.minecraft.world.level.saveddata.maps.MapDecorationTypes.RED_X);
+        source.set(DataComponents.CUSTOM_NAME, Component.literal("Ilha"));
+        player.getInventory().setItem(1, source);
+        VanillaCharts.receive(player);
+        var stack = player.getInventory().getItem(1);
+        var map = library.get(PirateMaps.mapId(stack));
+        helper.assertTrue(stack.is(PirateMaps.CHART.get()) && stack.getHoverName().getString().equals("Ilha")
+                && stack.get(DataComponents.MAP_ID).equals(source.get(DataComponents.MAP_ID)), "Retain name and vanilla ID");
+        helper.assertTrue(map.landmarks.values().stream().anyMatch(m -> m.icon().equals("treasure")
+                && m.x() == pos.getX() && m.z() == pos.getZ()), "Keep treasure coordinates");
+        var anchor = new PaperShape.Point(data.centerX / 16., data.centerZ / 16.);
+        var pin = new MapNetwork.EditNote(map.id, ChartNoteCommands.PLACE, null, ChartNotes.PIN, 14, 0, "",
+                MapDocument.SURFACE, data.centerX / 16, data.centerZ / 16, List.of(anchor));
+        player.getInventory().setItem(2, new ItemStack(PirateMaps.MAP_PIN.get()));
+        helper.assertTrue(!ChartNoteCommands.edit(player, map, pin) && !player.getInventory().getItem(2).isEmpty(),
+                "Protected maps reject edits even from the owner before charging");
+        var isolated = new MapLibrary();
+        isolated.add(map);
+        var restored = MapLibrary.load(isolated.save(new net.minecraft.nbt.CompoundTag(), level.registryAccess()),
+                level.registryAccess()).get(map.id);
+        helper.assertTrue(restored.readOnly && restored.prints.getFirst().colors()[123] == 22
+                && restored.landmarks.equals(map.landmarks), "Lock, target and artwork survive reload");
+        ChartArtwork.section(restored, Math.floorDiv(pos.getX(), 256), Math.floorDiv(pos.getZ(), 256));
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void vanillaBlankMapRecipeMakesChart(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var slots = new ArrayList<ItemStack>();
+        for (int i = 0; i < 9; i++) slots.add(new ItemStack(i == 4 ? Items.COMPASS : Items.PAPER));
+        var grid = CraftingInput.of(3, 3, slots);
+        var recipe = level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, grid, level).orElseThrow();
+        var chart = recipe.value().assemble(grid, level.registryAccess());
+        helper.assertTrue(chart.is(PirateMaps.CHART.get()) && PirateMaps.mapId(chart) == null,
+                "The compass and eight papers must produce one unassigned chart");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
     public static void surveyCanopyAndReloadChart(GameTestHelper helper) {
         var level = helper.getLevel();
         BlockPos at = helper.absolutePos(new BlockPos(1, 2, 1));
@@ -146,6 +204,7 @@ public final class ChartGameTests {
         helper.assertTrue(ChartWaypoints.importWaypoint(player, map, code) == ChartWaypoints.Result.NEED_PIN,
                 "A survival player needs a pin");
         player.getInventory().setItem(0, new ItemStack(PirateMaps.MAP_PIN.get(), 2));
+        player.getInventory().setItem(1, new ItemStack(Items.INK_SAC));
         helper.assertTrue(ChartWaypoints.importWaypoint(player, map, code.replace("Internal-overworld", "Internal-the-nether"))
                 == ChartWaypoints.Result.DIMENSION, "The chart cannot receive coordinates for another dimension");
         helper.assertTrue(ChartWaypoints.importWaypoint(player, map, code.replace(":30:", ":-30:"))
@@ -567,6 +626,9 @@ public final class ChartGameTests {
         inventory.setItem(0, new ItemStack(PirateMaps.MAP_PIN.get(), 2));
         helper.assertTrue(!ChartNoteCommands.edit(player, map, pin), "An unauthorized reader cannot add a note");
         map.ownership.editors.add(player.getUUID());
+        helper.assertTrue(!ChartNoteCommands.edit(player, map, pin) && inventory.getItem(0).getCount() == 2,
+                "A named pin needs ink and a rejected placement keeps the pin");
+        inventory.setItem(2, new ItemStack(Items.INK_SAC, 2));
         helper.assertTrue(ChartNoteCommands.edit(player, map, pin) && inventory.getItem(0).getCount() == 1,
                 "One pin is consumed for one marker");
         var marker = map.notes.entries.firstEntry().getValue();
@@ -576,7 +638,6 @@ public final class ChartGameTests {
                 && map.notes.entries.get(marker.id()).color() == 14 && inventory.getItem(0).getCount() == 1,
                 "Renaming a placed pin preserves its selected color and inventory cost");
         inventory.setItem(1, new ItemStack(PirateMaps.MAP_QUILL.get()));
-        inventory.setItem(2, new ItemStack(Items.INK_SAC, 2));
         var text = new MapNetwork.EditNote(map.id, ChartNoteCommands.PLACE, null, ChartNotes.QUILL, 15, 0, "São Jorge",
                 MapDocument.SURFACE, 2, 3, List.of(point));
         helper.assertTrue(ChartNoteCommands.edit(player, map, text) && ChartNoteCommands.edit(player, map, text)
@@ -592,7 +653,7 @@ public final class ChartGameTests {
         inventory.setItem(3, new ItemStack(PirateMaps.MAP_BRUSH.get()));
         var stroke = new MapNetwork.EditNote(map.id, ChartNoteCommands.PLACE, null, ChartNotes.BRUSH, 14, 1, "",
                 MapDocument.SURFACE, 2, 3, List.of(point, new PaperShape.Point(7, 3)));
-        helper.assertTrue(!ChartNoteCommands.edit(player, map, stroke) && messages.size() == 1,
+        helper.assertTrue(!ChartNoteCommands.edit(player, map, stroke) && messages.size() == 2,
                 "A brush needs the selected pigment and reports when it is missing");
         inventory.setItem(4, new ItemStack(Items.RED_DYE, 2));
         helper.assertTrue(ChartNoteCommands.edit(player, map, stroke) && ChartNoteCommands.edit(player, map, stroke)

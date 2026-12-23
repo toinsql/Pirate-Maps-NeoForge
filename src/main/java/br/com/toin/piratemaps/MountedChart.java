@@ -200,7 +200,9 @@ final class MountedChart extends Entity {
 
     private void recover(ServerLevel level, MapDocument map) {
         if (isRemoved()) return;
-        var stack = new ItemStack(PirateMaps.CHART.get());
+        var stack = map.mountedItem == null ? ItemStack.EMPTY : ItemStack.parseOptional(level.registryAccess(), map.mountedItem);
+        if (!stack.is(PirateMaps.CHART.get())) stack = new ItemStack(PirateMaps.CHART.get());
+        map.mountedItem = null;
         PirateMaps.assignId(stack, chartId);
         spawnAtLocation(stack);
         if (placement == null) discard();

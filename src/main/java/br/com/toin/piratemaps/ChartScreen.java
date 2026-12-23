@@ -233,7 +233,8 @@ final class ChartScreen extends Screen {
         int controlsRight = width - FRAME - 5;
         if (noteLabel != null) controls = Component.translatable(tool == ChartNotes.QUILL
                 ? "screen.pirate_maps.typeset" : "screen.pirate_maps.enter_label");
-        if (bench || tool >= 0 || (joinNotice != null && ticks < joinNoticeExpires)) {
+        if (!editor) controls = Component.translatable("screen.pirate_maps.read_only");
+        if (!editor || bench || tool >= 0 || (joinNotice != null && ticks < joinNoticeExpires)) {
             String hint = font.plainSubstrByWidth(controls.getString(), width - 28);
             int half = font.width(hint) / 2 + 5;
             gui.fill(width / 2 - half, height - 13, width / 2 + half, height, 0xF0352119);

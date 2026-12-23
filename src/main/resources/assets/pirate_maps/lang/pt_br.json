@@ -20,6 +20,9 @@
   "screen.pirate_maps.need_shears": "Leve uma tesoura para cortar a carta.",
   "screen.pirate_maps.need_ink_paper": "Materiais necessários: papel %s, tinta %s.",
   "screen.pirate_maps.marker.portal": "Portal",
+  "screen.pirate_maps.read_only": "Somente leitura · Arraste para mover e use a roda para ampliar",
+  "screen.pirate_maps.marker.treasure": "Tesouro enterrado",
+  "screen.pirate_maps.marker.destination": "Destino da expedição",
   "screen.pirate_maps.marker.banner": "Bandeira",
   "mount.pirate_maps.invalid": "A carta precisa de uma superfície plana e livre em toda a área.",
   "item.pirate_maps.recovery_compass": "Bússola do último suspiro",
@@ -67,5 +70,5 @@
   "screen.pirate_maps.waypoint.dimension": "Esse marcador pertence a outra dimensão.",
   "screen.pirate_maps.waypoint.outside": "A posição fica fora da carta ou dentro de um recorte.",
   "screen.pirate_maps.waypoint.duplicate": "Já há um alfinete com esse nome nesse ponto.",
-  "screen.pirate_maps.waypoint.need_pin": "Leve um alfinete no inventário."
+  "screen.pirate_maps.waypoint.need_pin": "Leve um alfinete e tinta para o nome."
 }
