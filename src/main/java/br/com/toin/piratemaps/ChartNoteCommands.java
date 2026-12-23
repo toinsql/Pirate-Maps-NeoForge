@@ -35,18 +35,19 @@ final class ChartNoteCommands {
         }
 
         int tool = command.tool();
-        if (tool < ChartNotes.PIN || tool > ChartNotes.CLUE || command.color() > 15 || command.width() > 2) return false;
+        if (tool < ChartNotes.PIN || tool > ChartNotes.CLUE || command.color() > 15 || command.width() < 0
+                || command.width() > (tool == ChartNotes.QUILL ? ChartNotes.SIZES.length - 1 : 2)) return false;
         if (command.action() == REVISE && (target == null || target.layer() != command.layer()
                 || tool != target.tool() || tool == ChartNotes.BRUSH || tool == ChartNotes.STAMP)) return false;
         if (command.action() != PLACE && command.action() != REVISE) return false;
 
         var points = command.points();
         if (points.isEmpty() || (tool != ChartNotes.BRUSH && points.size() != 1)) return false;
-        var anchor = command.action() == REVISE ? target.anchor() : points.getFirst();
+        var anchor = command.action() == REVISE && tool != ChartNotes.QUILL ? target.anchor() : points.getFirst();
         for (var point : points) {
             if (Math.abs(point.x() - command.centerX()) > 38 || Math.abs(point.z() - command.centerZ()) > 38) return false;
         }
-        if (command.action() == PLACE && !map.sheet().contains(anchor.x(), anchor.z())) return false;
+        if ((command.action() == PLACE || tool == ChartNotes.QUILL) && !map.sheet().contains(anchor.x(), anchor.z())) return false;
 
         String label = command.label().replaceAll("[\\p{Cc}\\p{Cf}]", "").strip();
         if ((tool == ChartNotes.QUILL || tool == ChartNotes.CLUE) && label.isBlank()) return false;
@@ -92,7 +93,7 @@ final class ChartNoteCommands {
         UUID noteId = command.action() == PLACE ? UUID.randomUUID() : target.id();
         int color = tool == ChartNotes.PIN && command.action() == REVISE ? target.color() : command.color();
         map.notes.put(new ChartNotes.Note(noteId, target == null ? author : target.author(), tool, command.layer(), color,
-                label, anchor, painted));
+                label, anchor, painted, tool == ChartNotes.QUILL ? command.width() : 0));
         return true;
     }
 

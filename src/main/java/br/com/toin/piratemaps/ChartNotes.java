@@ -2,13 +2,11 @@ package br.com.toin.piratemaps;
 
 import java.awt.BasicStroke;
 import java.awt.Font;
-import java.awt.FontFormatException;
 import java.awt.RenderingHints;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
-import java.io.IOException;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.HashMap;
@@ -27,8 +25,7 @@ final class ChartNotes {
     static final int LABEL_LENGTH = 40;
     static final int CLUE_LENGTH = 120;
     private static final float[] STROKE_WIDTHS = {0.19F, 0.34F, 0.62F};
-    private static final double FONT_PIXEL = 1.0 / 12;
-    private static final Font LETTERING = loadLettering();
+    static final int[] SIZES = {11, 13, 16, 19, 22, 26};
     final LinkedHashMap<UUID, Note> entries = new LinkedHashMap<>();
     private final Map<UUID, Deque<Note>> undone = new HashMap<>();
     long revision;
@@ -41,7 +38,7 @@ final class ChartNotes {
                     new PaperShape.Point(first.x(), first.z() - 0.65),
                     new PaperShape.Point(first.x() + 0.33, first.z() - 0.22)));
         }
-        if (tool == QUILL) return lettering(label, first.x(), first.z());
+        if (tool == QUILL) return lettering(label, width).shape(first.x(), first.z());
         if (tool == STAMP || tool == CLUE) return ChartStampArt.paint(tool == CLUE, width, first);
         float thickness = STROKE_WIDTHS[width];
         if (points.size() == 1) return PaperShape.painted(new Ellipse2D.Double(
@@ -53,39 +50,41 @@ final class ChartNotes {
                 .createStrokedShape(path));
     }
 
-    private static Font loadLettering() {
-        try (var stream = ChartNotes.class.getResourceAsStream("/assets/pirate_maps/letters/pirata_one_regular.ttf")) {
-            if (stream != null) return Font.createFont(Font.TRUETYPE_FONT, stream).deriveFont(14F);
-        } catch (FontFormatException | IOException exception) {
-            com.mojang.logging.LogUtils.getLogger().warn("Could not load chart lettering", exception);
+    // Both the editor and the permanent ink consume these same native pixel runs.
+    record Run(int left, int right, int row) {}
+    record Lettering(List<Run> runs, int[] advances, int height) {
+        PaperShape shape(double x, double z) {
+            var path = new Path2D.Double();
+            for (Run r : runs) path.append(new Rectangle2D.Double(x + r.left / 16.0, z + r.row / 16.0,
+                    (r.right - r.left) / 16.0, 1.0 / 16), false);
+            return PaperShape.painted(path);
         }
-        return new Font(Font.SERIF, Font.BOLD, 13);
     }
 
-    private static PaperShape lettering(String label, double x, double z) {
-        var bitmap = new BufferedImage(LABEL_LENGTH * 16, 22, BufferedImage.TYPE_BYTE_BINARY);
+    static Lettering lettering(String label, int size) {
+        int pixels = SIZES[Math.clamp(size, 0, SIZES.length - 1)];
+        var face = new Font(Font.SERIF, Font.BOLD, pixels);
+        var bitmap = new BufferedImage((label.length() + 1) * pixels * 2, pixels * 2, BufferedImage.TYPE_BYTE_BINARY);
         var graphics = bitmap.createGraphics();
         graphics.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_OFF);
         graphics.setColor(java.awt.Color.WHITE);
-        graphics.setFont(LETTERING);
-        graphics.drawString(label, 0, 16);
+        graphics.setFont(face);
+        var metrics = graphics.getFontMetrics();
+        int[] advances = new int[label.length() + 1];
+        for (int i = 0; i <= label.length(); i++) advances[i] = 1 + metrics.stringWidth(label.substring(0, i));
+        graphics.drawString(label, 1, metrics.getAscent());
         graphics.dispose();
         var raster = bitmap.getRaster();
-        var shape = new Path2D.Double();
-        for (int row = 0; row < bitmap.getHeight(); row++) {
-            int column = 0;
-            while (column < bitmap.getWidth()) {
-                if (raster.getSample(column, row, 0) == 0) {
-                    column++;
-                    continue;
-                }
-                int left = column++;
-                while (column < bitmap.getWidth() && raster.getSample(column, row, 0) != 0) column++;
-                shape.append(new Rectangle2D.Double(x + FONT_PIXEL * left, z + FONT_PIXEL * row,
-                        FONT_PIXEL * (column - left), FONT_PIXEL), false);
+        var runs = new java.util.ArrayList<Run>();
+        for (int y = 0; y < bitmap.getHeight(); y++) {
+            for (int x = 0; x < bitmap.getWidth();) {
+                if (raster.getSample(x, y, 0) == 0) { x++; continue; }
+                int left = x++;
+                while (x < bitmap.getWidth() && raster.getSample(x, y, 0) != 0) x++;
+                runs.add(new Run(left, x, y));
             }
         }
-        return PaperShape.painted(shape);
+        return new Lettering(runs, advances, metrics.getHeight());
     }
 
     void put(Note note) {
@@ -165,14 +164,17 @@ final class ChartNotes {
                 entries.put(note.id(), original.withInk(original.ink().union(note.ink())));
             } else {
                 UUID id = UUID.randomUUID();
-                entries.put(id, new Note(id, note.author(), note.tool(), note.layer(), note.color(), note.label(), note.anchor(), note.ink()));
+                entries.put(id, new Note(id, note.author(), note.tool(), note.layer(), note.color(), note.label(), note.anchor(), note.ink(), note.size()));
             }
         }
         undone.clear();
         revision++;
     }
 
-    record Note(UUID id, UUID author, int tool, int layer, int color, String label, PaperShape.Point anchor, PaperShape ink) {
-        Note withInk(PaperShape shape) { return new Note(id, author, tool, layer, color, label, anchor, shape); }
+    record Note(UUID id, UUID author, int tool, int layer, int color, String label, PaperShape.Point anchor, PaperShape ink, int size) {
+        Note(UUID id, UUID author, int tool, int layer, int color, String label, PaperShape.Point anchor, PaperShape ink) {
+            this(id, author, tool, layer, color, label, anchor, ink, tool == QUILL ? 2 : 0);
+        }
+        Note withInk(PaperShape shape) { return new Note(id, author, tool, layer, color, label, anchor, shape, size); }
     }
 }

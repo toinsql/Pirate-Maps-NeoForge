@@ -125,7 +125,7 @@ final class ChartVisualTest {
             var chart = chart(client);
             screenshot(client, "01c-litoral.png");
             chart.mouseDragged(chart.width / 2.0, chart.height / 2.0, 2, 176, 16);
-            chart.mouseClicked(44, 12, 0);
+            chart.mouseClicked(19, 62, 0);
         }
         if (ticks == 125) {
             var chart = chart(client);
@@ -136,6 +136,25 @@ final class ChartVisualTest {
                 chart.mouseDragged(x + 19 + 2 * step, y + 24 + step / 2.0, 0, 2, 0.5);
             }
             chart.mouseReleased(x + 51, y + 32, 0);
+        }
+        if (ticks == 140) {
+            var c = chart(client);
+            c.mouseClicked(19, 83, 0);
+            c.mouseClicked(c.width / 2 - 40, c.height / 2 + 24, 0);
+            if (!(c.getFocused() instanceof EditBox box)) throw new IllegalStateException("Missing quill editor");
+            box.insertText("São Jorge");
+            c.mouseScrolled(0, 0, 0, 1);
+        }
+        if (ticks == 145) {
+            var c = chart(client);
+            c.mouseClicked(c.width / 2 - 35, c.height / 2 + 30, 0);
+            c.mouseDragged(c.width / 2 - 70, c.height / 2 + 39, 0, -35, 9);
+            c.mouseReleased(c.width / 2 - 70, c.height / 2 + 39, 0);
+        }
+        if (ticks == 150) {
+            screenshot(client, "02b-escrita.png");
+            chart(client).keyPressed(org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE, 0, 0);
+            chart(client).mouseClicked(19, 83, 0);
         }
         if (ticks == 155) {
             screenshot(client, "03-traco-pelo-cliente.png");
@@ -189,7 +208,7 @@ final class ChartVisualTest {
         }
         if (ticks == 340) {
             var chart = chart(client);
-            chart.mouseClicked(chart.width - 125, 15, 0);
+            chart.mouseClicked(chart.width - 20, 62, 0);
         }
         if (ticks == 368) {
             UUID id = client.player.getUUID();
@@ -273,10 +292,10 @@ final class ChartVisualTest {
         if (ticks == 605 || ticks == 695) PacketDistributor.sendToServer(new MapNetwork.OpenHeld());
         if (ticks == 625) {
             var chart = chart(client);
-            chart.mouseClicked(84, 12, 0);
-            chart.mouseClicked(148, 12, 0);
+            chart.mouseClicked(19, 104, 0);
+            chart.mouseClicked(82, 12, 0);
             chart.mouseClicked(chart.width / 2.0 - 42, chart.height / 2.0 - 32, 0);
-            chart.mouseClicked(105, 12, 0);
+            chart.mouseClicked(19, 124, 0);
             chart.mouseClicked(chart.width / 2.0 + 46, chart.height / 2.0 - 16, 0);
             if (!(chart.getFocused() instanceof EditBox clue)) throw new IllegalStateException("The treasure tool did not open its clue editor");
             clue.insertText(TREASURE_CLUE);
@@ -285,7 +304,7 @@ final class ChartVisualTest {
         if (ticks == 637) chart(client).keyPressed(org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE, 0, 0);
         if (ticks == 640) {
             var chart = chart(client);
-            chart.mouseClicked(chart.width - 26, chart.height - 15, 0);
+            chart.mouseClicked(chart.width - 20, 83, 0);
             if (!(client.screen instanceof ChartWaypointScreen importer) || !(importer.getFocused() instanceof EditBox code)) {
                 throw new IllegalStateException("The chart did not open the waypoint importer");
             }
@@ -314,7 +333,7 @@ final class ChartVisualTest {
         }
         if (ticks == 715) {
             var chart = chart(client);
-            if (chart.mouseClicked(105, 12, 0) || !chart.mouseClicked(chart.width / 2.0 + 46, chart.height / 2.0 - 16, 0)) {
+            if (chart.mouseClicked(19, 124, 0) || !chart.mouseClicked(chart.width / 2.0 + 46, chart.height / 2.0 - 16, 0)) {
                 throw new IllegalStateException("The reader should open the clue without the editing tools");
             }
         }

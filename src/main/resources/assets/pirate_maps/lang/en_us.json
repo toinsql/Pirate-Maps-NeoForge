@@ -27,6 +27,8 @@
   "item.pirate_maps.map_brush": "Chart Brush",
   "item.pirate_maps.map_pin": "Chart Pin",
   "item.pirate_maps.map_quill": "Chart Quill",
+  "screen.pirate_maps.typeset": "Drag to move · Scroll to resize · Enter saves · Esc cancels",
+  "screen.pirate_maps.enter_label": "Enter saves · Esc cancels",
   "screen.pirate_maps.label": "Annotation",
   "screen.pirate_maps.clue": "Treasure clue",
   "screen.pirate_maps.clue_controls": "Click the chart to write a clue · Shift+click to edit",

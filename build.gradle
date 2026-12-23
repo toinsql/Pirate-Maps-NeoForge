@@ -4,7 +4,7 @@ plugins {
 }
 
 group = 'br.com.toin.piratemaps'
-version = '1.1.5'
+version = '1.1.6'
 base { archivesName = 'pirate_maps' }
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 

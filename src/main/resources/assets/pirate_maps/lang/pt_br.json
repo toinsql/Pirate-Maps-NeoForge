@@ -27,6 +27,8 @@
   "item.pirate_maps.map_brush": "Pincel cartográfico",
   "item.pirate_maps.map_pin": "Alfinete cartográfico",
   "item.pirate_maps.map_quill": "Pena cartográfica",
+  "screen.pirate_maps.typeset": "Arraste para mover · Roda para tamanho · Enter salva · Esc cancela",
+  "screen.pirate_maps.enter_label": "Enter salva · Esc cancela",
   "screen.pirate_maps.label": "Anotação",
   "screen.pirate_maps.clue": "Pista de tesouro",
   "screen.pirate_maps.clue_controls": "Clique na carta para escrever uma pista · Shift+clique edita",

@@ -126,6 +126,22 @@ class MapDocumentTest {
         assertTrue(extracted.notes.entries.get(brush.id()).ink().contains(3, 4));
     }
 
+    @Test
+    void labelPreviewAndSavedInkUseTheSamePixelsAtEverySize() {
+        var origin = new PaperShape.Point(-1.25, 0.5);
+        int previous = 0;
+        for (int i = 0; i < ChartNotes.SIZES.length; i++) {
+            var text = ChartNotes.lettering("Ilha São José", i);
+            int length = text.advances()[text.advances().length - 1];
+            assertTrue(length > previous);
+            previous = length;
+            var ink = ChartNotes.paint(ChartNotes.QUILL, i, "Ilha São José", List.of(origin));
+            for (var r : text.runs()) {
+                assertTrue(ink.contains(origin.x() + (r.left() + .5) / 16, origin.z() + (r.row() + .5) / 16));
+            }
+        }
+    }
+
     private ChartNotes.Note note(int tool, String label, List<PaperShape.Point> points) {
         return new ChartNotes.Note(UUID.randomUUID(), owner, tool, MapDocument.SURFACE, 0, label, points.getFirst(),
                 ChartNotes.paint(tool, 1, label, points));

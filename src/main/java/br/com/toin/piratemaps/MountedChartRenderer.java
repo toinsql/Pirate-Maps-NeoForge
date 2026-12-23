@@ -245,17 +245,53 @@ final class MountedChartRenderer extends EntityRenderer<MountedChart> {
 
     private static void renderPin(MultiBufferSource buffers, PoseStack.Pose pose, Frame art, double u, double v,
                                   double dx, double dz, int color) {
-        var pin = new Frame(art.right(), art.down().scale(0.76).subtract(art.normal().scale(0.65)), art.normal(), Vec3.ZERO);
-        var tip = art.point(u, v, 0.009);
-        dx *= ChartPinGraphics.MOUNT_SCALE;
-        dz *= ChartPinGraphics.MOUNT_SCALE;
-        var shade = buffers.getBuffer(RenderType.debugQuads());
-        solid(shade, pose, art, List.of(new Point(u - dx * 0.27, v - dz * 0.20), new Point(u - dx * 0.16, v + dz * 0.04),
-                new Point(u + dx * 0.09, v + dz * 0.07), new Point(u + dx * 0.06, v - dz * 0.04)), 0.001, 0x504A3121);
-        pinFace(buffers, pose, pin, tip.subtract(art.normal().scale(0.006)), dx, dz, ChartPinGraphics.BASE, 0xFF63472F);
-        pinFace(buffers, pose, pin, tip.subtract(art.normal().scale(0.005)), dx, dz, ChartPinGraphics.HEAD, 0xFF633729);
-        pinFace(buffers, pose, pin, tip, dx, dz, ChartPinGraphics.BASE, 0xFFFFFFFF);
-        pinFace(buffers, pose, pin, tip.add(art.normal().scale(0.0008)), dx, dz, ChartPinGraphics.HEAD, ChartArtwork.pigment(color));
+        var out = buffers.getBuffer(RenderType.debugQuads());
+        double size = Math.clamp(Math.sqrt(dx * dz) * 4.5, 0.16, 0.35);
+        // A small contact shadow on the parchment keeps the tip grounded.
+        double r = size * .09;
+        solid(out, pose, art, List.of(new Point(u-r, v), new Point(u, v+r),
+                new Point(u+2*r, v+r), new Point(u+r, v-r)), .003, 0x80592C19);
+        var tip = art.point(u, v, 0.004);
+        var axis = art.normal().scale(0.80).subtract(art.right().scale(0.36)).subtract(art.down().scale(0.48));
+        var across = axis.cross(art.down()).normalize();
+        var up = axis.cross(across);
+        int enamel = ChartArtwork.pigment(color);
+        // Each pair of rings forms a closed band around the leaning shaft.
+        double[] height = {0, .14, .57, .59, .65, .68, .77, .91, 1.01, 1.07, 1.07};
+        double[] radius = {0, .044, .044, .13, .13, .19, .245, .245, .18, .10, 0};
+        int[] paint = {0xFF928881, 0xFFD6D5C9, 0xFF724022, 0xFFF0BB58, 0xFF764521,
+                enamel, enamel, enamel, enamel, enamel};
+        var light = art.normal().scale(.55).subtract(art.right().scale(.45)).subtract(art.down().scale(.70));
+        Vec3[] previous = new Vec3[8];
+        for (int k = 0; k < height.length; k++) {
+            var ring = new Vec3[8];
+            for (int n = 0; n < 8; n++) {
+                double angle = n * Math.PI / 4;
+                ring[n] = tip.add(axis.scale(size * height[k]))
+                        .add(across.scale(size * radius[k] * Math.cos(angle)))
+                        .add(up.scale(size * radius[k] * Math.sin(angle)));
+            }
+            if (k > 0) for (int n = 0; n < 8; n++) {
+                int next = (n + 1) % 8;
+                Vec3 normal = ring[n].subtract(previous[n]).cross(ring[n].subtract(ring[next]));
+                if (radius[k] == 0) normal = previous[next].subtract(previous[n]).cross(ring[n].subtract(previous[n]));
+                double lit = normal.normalize().dot(light);
+                int rgb = shade(paint[k - 1], Math.clamp(.70 + .50 * lit, .35, 1.1),
+                        lit > .89 ? 142 : lit > .60 ? 44 : 0);
+                for (var point : new Vec3[]{previous[n], previous[next], ring[next], ring[n]})
+                    out.addVertex(pose, (float) point.x, (float) point.y, (float) point.z).setColor(rgb);
+            }
+            previous = ring;
+        }
+    }
+
+    private static int shade(int color, double brightness, int shine) {
+        int out = 0xFF000000;
+        for (int shift = 0; shift <= 16; shift += 8) {
+            int channel = (color >>> shift) & 255;
+            out |= Math.min(255, (int) (channel * brightness) + shine) << shift;
+        }
+        return out;
     }
 
     private static void pinFace(MultiBufferSource buffers, PoseStack.Pose pose, Frame pin, Vec3 anchor, double dx, double dz,

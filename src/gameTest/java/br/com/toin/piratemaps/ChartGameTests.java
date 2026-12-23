@@ -581,6 +581,14 @@ public final class ChartGameTests {
                 MapDocument.SURFACE, 2, 3, List.of(point));
         helper.assertTrue(ChartNoteCommands.edit(player, map, text) && ChartNoteCommands.edit(player, map, text)
                 && inventory.getItem(2).getCount() == 1, "Writing twice uses residual ink from the first use");
+        var writing = map.notes.entries.lastEntry().getValue();
+        var moved = new PaperShape.Point(3, 4);
+        var revise = new MapNetwork.EditNote(map.id, ChartNoteCommands.REVISE, writing.id(), ChartNotes.QUILL,
+                15, 4, "São Jorge", MapDocument.SURFACE, 2, 3, List.of(moved));
+        helper.assertTrue(ChartNoteCommands.edit(player, map, revise), "Resize and move the quill label");
+        var saved = MapLibrary.readNotes(MapLibrary.writeNotes(map.notes.entries.values())).stream()
+                .filter(n -> n.id().equals(writing.id())).findFirst().orElseThrow();
+        helper.assertTrue(saved.size() == 4 && saved.anchor().equals(moved), "Persist the new anchor and type size");
         inventory.setItem(3, new ItemStack(PirateMaps.MAP_BRUSH.get()));
         var stroke = new MapNetwork.EditNote(map.id, ChartNoteCommands.PLACE, null, ChartNotes.BRUSH, 14, 1, "",
                 MapDocument.SURFACE, 2, 3, List.of(point, new PaperShape.Point(7, 3)));

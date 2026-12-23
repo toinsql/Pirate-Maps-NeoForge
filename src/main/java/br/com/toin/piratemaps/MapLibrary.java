@@ -145,6 +145,7 @@ final class MapLibrary extends SavedData {
             tag.putString("label", note.label());
             tag.putDouble("x", note.anchor().x());
             tag.putDouble("z", note.anchor().z());
+            if (note.tool() == ChartNotes.QUILL) tag.putInt("size", note.size());
             tag.put("ink", writeShape(note.ink()));
             rows.add(tag);
         }
@@ -157,7 +158,9 @@ final class MapLibrary extends SavedData {
             var tag = (CompoundTag) row;
             notes.add(new ChartNotes.Note(tag.getUUID("id"), tag.getUUID("author"), tag.getInt("tool"), tag.getInt("layer"),
                     tag.getInt("color"), tag.getString("label"), new PaperShape.Point(tag.getDouble("x"), tag.getDouble("z")),
-                    readShape(tag.getList("ink", Tag.TAG_LIST))));
+                    readShape(tag.getList("ink", Tag.TAG_LIST)), tag.contains("size")
+                            ? Math.clamp(tag.getInt("size"), 0, ChartNotes.SIZES.length - 1)
+                            : tag.getInt("tool") == ChartNotes.QUILL ? 2 : 0));
         }
         return notes;
     }

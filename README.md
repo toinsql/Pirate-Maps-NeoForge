@@ -2,11 +2,21 @@
 
 Mod de cartografia para Minecraft Java 1.21.1 com NeoForge 21.1.248 e Java 21. [Plano aprovado](https://chatgpt.com/space/page_163493d057e48191b97bd8a4a69fffe8)
 
-Para jogar, coloque `pirate_maps-1.1.5.jar` na pasta `mods` da instância, substituindo qualquer versão anterior do Pirate Maps. Em multijogador, instale a mesma versão no servidor e nos clientes. Sable, Create Aeronautics, Corpse e Open Parties and Claims são integrações opcionais.
+Para jogar, coloque `pirate_maps-1.1.6.jar` na pasta `mods` da instância, substituindo qualquer versão anterior do Pirate Maps. Em multijogador, instale a mesma versão no servidor e nos clientes. Sable, Create Aeronautics, Corpse e Open Parties and Claims são integrações opcionais.
 
-[Baixar a versão 1.1.4](https://github.com/toinsql/Pirate-Maps-NeoForge/releases/tag/v1.1.4) · [Ver o litoral](docs/litoral.png)
+[Baixar a versão 1.1.5](https://github.com/toinsql/Pirate-Maps-NeoForge/releases/tag/v1.1.5) · [Ver o litoral](docs/litoral.png)
 
 ![Florestas e relevo no Minecraft](docs/floresta.png)
+
+## Anotar uma carta
+
+Escolha a pena na lateral e clique onde o nome deve começar. Arraste a inscrição para reposicioná-la. A roda do mouse ou os botões **−** e **+** alternam entre seis tamanhos e redesenham a prévia na grade do mapa. **Enter** confirma e **Esc** cancela. Use **Shift + clique** para editar um nome existente.
+
+![Escrita diretamente na carta](docs/escrita.png)
+
+A ponta do alfinete marca a posição exata. Na carta sobre uma superfície, a haste e a cabeça colorida ficam em relevo.
+
+![Alfinete em uma carta na parede](docs/alfinete.png)
 
 ## Compilar com Java 21
 
